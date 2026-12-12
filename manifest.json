@@ -1,0 +1,84 @@
+{
+ "generated_at": "2026-12-12T11:30:06+00:00",
+ "roles": {
+  "genai": {
+   "role": "genai",
+   "count": 1040,
+   "generated_at": "2026-12-12T11:25:33+00:00",
+   "sources": {
+    "Foundit": 281,
+    "SimplyHired": 226,
+    "LinkedIn": 216,
+    "Naukri": 194,
+    "Company Career Pages": 92,
+    "Indeed": 31
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "data": {
+   "role": "data",
+   "count": 1011,
+   "generated_at": "2026-12-12T11:25:32+00:00",
+   "sources": {
+    "Foundit": 282,
+    "LinkedIn": 256,
+    "Naukri": 188,
+    "SimplyHired": 185,
+    "Company Career Pages": 100
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "uiux": {
+   "role": "uiux",
+   "count": 704,
+   "generated_at": "2026-12-12T11:28:13+00:00",
+   "sources": {
+    "LinkedIn": 274,
+    "Naukri": 196,
+    "SimplyHired": 143,
+    "Foundit": 75,
+    "Company Career Pages": 9,
+    "Indeed": 7
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "ba": {
+   "role": "ba",
+   "count": 1237,
+   "generated_at": "2026-12-12T11:29:08+00:00",
+   "sources": {
+    "Foundit": 435,
+    "Naukri": 278,
+    "LinkedIn": 263,
+    "SimplyHired": 192,
+    "Company Career Pages": 35,
+    "Indeed": 28,
+    "Wellfound": 6
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "sde": {
+   "role": "sde",
+   "count": 2477,
+   "generated_at": "2026-12-12T11:29:54+00:00",
+   "sources": {
+    "Foundit": 718,
+    "LinkedIn": 555,
+    "SimplyHired": 389,
+    "Company Career Pages": 379,
+    "Naukri": 293,
+    "Indeed": 77,
+    "We Work Remotely": 60,
+    "Remote OK": 3,
+    "Remotive": 2,
+    "Himalayas": 1
+   },
+   "demo": false,
+   "status": "merged"
+  }
+ }
+}
