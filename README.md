@@ -220,10 +220,12 @@ default and scraped daily.
 - **Sources:** the vendor pipeline (LinkedIn, company career pages, Naukri, Indeed, Foundit,
   Shine, TimesJobs, Wellfound, Glassdoor), the direct portal scrapers, **Cutshort** (new),
   Wellfound's communications and PR pages, company ATS boards and the keyless remote feeds.
-  **Instahyre is not scraped:** its search sits behind a Cloudflare bot challenge.
+  **Instahyre is not scraped:** its search sits behind a Cloudflare bot challenge and lists
+  jobs only to signed-in candidates, so the dashboard links to an Instahyre search instead.
 - **Titles:** an allow-list (`COMMS_TITLE`) with exclusions for the other families that say
-  "communication": telecom and network engineers, communication designers, soft-skills
-  trainers, customer support, BPO and sales.
+  "communication": telecom and network engineers, automotive and communication-software
+  roles, communication designers, technical writers, CRM "Comms Cloud" consulting,
+  soft-skills trainers, customer support, BPO and sales.
 - **Ranking:** a 4–10 year band (the candidate has about 6.5 years), **product companies
   first** (IT services, consulting and staffing firms rank lower) and a boost for
   **remote or hybrid** work.
@@ -231,14 +233,18 @@ default and scraped daily.
   no name, contact details or employer history.
 
 `/jobs/comms` has its own theme for the candidate, Aditya, a Royal Challengers Bengaluru fan.
-An LED **scoreboard** sits on top, with a greeting that changes with every scrape (20 lines,
-always naming Aditya) plus open jobs, companies, remote/hybrid and the last scrape time.
+An LED **scoreboard** sits on top, under the chants "Ee Sala Cup Namde!" and "3peat Namde!",
+with a greeting that changes with every scrape (20 lines, always naming Aditya) plus open jobs,
+companies, remote/hybrid and the last scrape time.
 Below it is a night at the **M. Chinnaswamy Stadium**, drawn live: floodlights, a crowd doing
 a wave, LED boundary boards and the pitch. **Floodlights** switch on and off. Off gives a
 moonlit night with the city lights, covers on the pitch and fireflies, and the choice is
 remembered. A new scrape flashes the board and hits a six into the greeting. The job cards
 are stadium-themed too: a ball seam, a gold match ring, turf stripes and a red-gold border on
-hover. It is fan-made, with colours, chants and drawn cricket graphics only. There is no
+hover. A **batting order** strip above the filters lists every portal with today's job count
+(LinkedIn, Naukri, Indeed, Foundit, Shine, Glassdoor, Cutshort, Wellfound, company career
+pages, SimplyHired): a chip filters the cards to that portal, a portal with nothing in this scrape
+shows "yet to bat", and Instahyre opens its own search. It is fan-made, with colours, chants and drawn cricket graphics only. There is no
 official crest, no player names and no league marks, and a note under the jobs says so.
 
 ### Company career boards and keyless extra sources
@@ -538,7 +544,7 @@ Scrapers and keyless feeds fail in different ways, so the pipeline uses both:
 | **IIBA Career Center** | ✅ works (BA only) | plain HTTP; the BA-specific board |
 | **Wellfound** | ✅ works (BA, Communications) | India + unrestricted remote only |
 | **Cutshort** | ✅ works (Communications only) | plain HTTP; `__NEXT_DATA__` on `/jobs/<slug>-jobs` |
-| **Instahyre** | ❌ not scraped | Cloudflare bot challenge |
+| **Instahyre** | ❌ not scraped | Cloudflare bot challenge; `/jobs/comms` links to an Instahyre search |
 | **Remote OK / We Work Remotely** | ✅ works (BA, SDE, Communications) | keyless remote feeds |
 
 Cloud runs use `--no-apis`, so only the direct scrapers + LinkedIn publish by default.

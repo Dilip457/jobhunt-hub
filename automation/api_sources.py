@@ -247,8 +247,9 @@ BA_TITLE = re.compile(
 # marketing communications, PR and media relations, corporate affairs and
 # employer-brand / engagement titles. Like BA_TITLE it is an allow-list:
 # "communications" alone appears in too many other job families, so
-# COMMS_TITLE_EXCLUDE then drops telecom and network engineering, soft-skills
-# trainers, customer support and sales.
+# COMMS_TITLE_EXCLUDE then drops telecom and network engineering, communication
+# software (automotive diagnostics, "SW"), technical writers and consulting,
+# CRM "Comms Cloud", soft-skills trainers, customer support and sales.
 COMMS_TITLE = re.compile(
     rf"(?<![a-z])(communications?|comms|marcomms?|public{_W}relations|media{_W}relations|"
     rf"pr{_W}(?:manager|specialist|lead|executive|consultant|director|head)|"
@@ -261,6 +262,8 @@ COMMS_TITLE_EXCLUDE = re.compile(
     r"medical|scientific|clinical|"
     r"telecom\w*|network\w*|rf|wireless|radio|satellite|optical|5g|lte|avionics|"
     r"signal\w*|protocols?|embedded|firmware|hardware|unified|voip|"
+    r"sw|software|diagnostic\w*|automotive|vehicles?|comms?{_W}cloud|"
+    r"technical{_W}(?:consult\w*|writers?|writing)|"
     r"data{_W}communications?|communications?{_W}(?:systems?|equipment|devices?)|"
     r"customer{_W}communications?{_W}management|ccm|"
     r"trainers?|teachers?|tutors?|faculty|soft{_W}skills?|english|"

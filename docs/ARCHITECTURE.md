@@ -249,7 +249,9 @@ Titles are an allow-list, like BA: `COMMS_TITLE` in `api_sources.py` keeps commu
 comms, MarComm, public/media relations, PR manager/specialist/lead, corporate affairs,
 employer brand and employee engagement titles, and `COMMS_TITLE_EXCLUDE` drops the other
 families that say "communication": telecom, RF, network and unified-communications
-engineering, communication designers, soft-skills and English trainers, customer support,
+engineering, automotive/vehicle communication software ("SW", "diagnostic"), communication
+designers, technical writers and technical consulting (e.g. CRM "Comms Cloud"), soft-skills
+and English trainers, customer support,
 BPO, sales, medical/scientific writing and internships. `title_tracks()` gives a comms title
 to `comms` alone, after the BA check.
 
@@ -266,7 +268,8 @@ sources) and `export.priority_score` (the vendor pipeline):
 Sources: the vendor registry (LinkedIn, company pages, Naukri, Indeed, Foundit, Shine,
 TimesJobs, Wellfound, Glassdoor), the direct portal scrapers, **Cutshort** (new, comms only),
 Wellfound's communications and PR role pages, company ATS boards and the keyless remote
-feeds. Instahyre is not scraped: its search sits behind a Cloudflare bot challenge.
+feeds. Instahyre is not scraped: its search sits behind a Cloudflare bot challenge and lists
+jobs only to signed-in candidates. The comms dashboard links to an Instahyre search instead.
 
 The comms dashboard has its own fan theme for the candidate, an RCB supporter (§4.5.2).
 
@@ -430,8 +433,9 @@ and edge lights hold, the light is off, and a click turns the card with no trans
 Aditya, a Royal Challengers Bengaluru fan. The rest of the dashboard (overview, filters,
 cards, pagination) is the shared one, restyled under `.theme-rcb`.
 
-- **Scoreboard** on top: an LED board whose ticker carries the greeting, the new-job count, the
-  top match and a fan chant; under it open jobs, companies, remote (with hybrid) and the last
+- **Scoreboard** on top: an LED board headed by the chants "Ee Sala Cup Namde!" (red) and
+  "3peat Namde!" (gold), whose ticker carries the greeting, the new-job count, the top match
+  and both chants; under it open jobs, companies, remote (with hybrid) and the last
   scrape time in IST.
 - **Stadium** below: a canvas night at the M. Chinnaswamy Stadium (floodlight towers and beams,
   a crowd doing a wave, LED boundary boards, the ground and a pitch with creases and stumps),
@@ -439,6 +443,11 @@ cards, pagination) is the shared one, restyled under `.theme-rcb`.
   after another. Off: a moonlit sky with stars, dark towers, the city's lit windows, rain
   covers on the pitch and fireflies. The choice is kept in `localStorage`
   (`jobhunt.rcb.floodlights`); the page's `data-floodlights` cools the cards to moonlight.
+- **Batting order** (`RcbPortals`): above the filters, one chip per portal (`RCB_PORTALS` in `web/lib/portals.ts`, plus
+  any other source in the file) with its job count from the loaded jobs. A chip sets the source
+  filter and scrolls to the cards; a portal with no jobs in this scrape is shown disabled as
+  "yet to bat", so a missing portal is visible rather than silently absent. Instahyre, which
+  is not scraped, is a link to its own search (`INSTAHYRE_SEARCH`).
 - **Greeting per scrape** (`web/lib/greetings.ts`): 20 good-natured lines, picked by hashing
   the file's `generated_at`, so everyone sees the same line for a scrape and the next scrape
   brings another. The browser remembers the last line (`jobhunt.rcb.greeting`) and moves on
