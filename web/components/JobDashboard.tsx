@@ -36,6 +36,7 @@ import HeroGate from "./HeroGate";
 import JobCard from "./JobCard";
 import MatchSignal from "./MatchSignal";
 import Pagination from "./Pagination";
+import RcbStadium, { useFloodlights } from "./RcbStadium";
 import RefreshPanel from "./RefreshPanel";
 import RoleSwitcher from "./RoleSwitcher";
 import SoundToggle from "./SoundToggle";
@@ -546,9 +547,16 @@ export default function JobDashboard({ role }: Props) {
   }
 
   const liveCount = data ? data.count : 0;
+  // The Communications track has its own fan theme (RcbStadium).
+  const rcb = role === "comms";
+  const [floodlights, setFloodlights] = useFloodlights();
 
   return (
-    <div className="dashboard" style={{ "--accent": roleMeta.accent } as CSSProperties}>
+    <div
+      className={`dashboard${rcb ? " theme-rcb" : ""}`}
+      data-floodlights={rcb ? (floodlights ? "on" : "off") : undefined}
+      style={{ "--accent": roleMeta.accent } as CSSProperties}
+    >
       <div className="dashboard-ambient" aria-hidden>
         <span className="dashboard-glow dashboard-glow-red" />
         <span className="dashboard-glow dashboard-glow-blue" />
@@ -564,7 +572,7 @@ export default function JobDashboard({ role }: Props) {
             <BrandMark />
             <span className="brand-copy">
               <strong>JOBHUNT</strong>
-              <span>INDIA / 2026</span>
+              <span>{rcb ? "COMMUNICATIONS · ADITYA'S END" : "INDIA / 2026"}</span>
             </span>
           </Link>
 
@@ -587,6 +595,16 @@ export default function JobDashboard({ role }: Props) {
       {data ? <UpdatesTicker jobs={jobs} role={role} updatedAt={status?.lastRunAt ?? data.generated_at} /> : null}
 
       <main className="shell dashboard-main">
+        {rcb ? (
+          <RcbStadium
+            data={data}
+            jobs={jobs}
+            best={best}
+            updatedAt={status?.lastRunAt ?? data?.generated_at}
+            floodlights={floodlights}
+            setFloodlights={setFloodlights}
+          />
+        ) : (
         <section className="dashboard-hero">
           <div className="dashboard-hero-copy">
             <h1>{roleMeta.fullLabel}</h1>
@@ -607,6 +625,7 @@ export default function JobDashboard({ role }: Props) {
 
           <HeroGate accent={roleMeta.accent} />
         </section>
+        )}
 
         {data?.demo ? (
           <div className="notice">
@@ -708,6 +727,13 @@ export default function JobDashboard({ role }: Props) {
             />
           </>
         )}
+
+        {rcb ? (
+          <p className="rcb-fan-note">
+            Fan-made theme for Aditya. Not affiliated with Royal Challengers Bengaluru, the IPL or the
+            M. Chinnaswamy Stadium.
+          </p>
+        ) : null}
 
         <section className="dashboard-info">
           <div className="info-card">

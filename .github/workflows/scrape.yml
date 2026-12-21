@@ -19,6 +19,7 @@ on:
           - uiux
           - ba
           - sde
+          - comms
 
 # Read-only by default: the scrape and warp jobs run third-party code (vendor
 # repos and their unpinned requirements). Only publish gets contents: write.
@@ -161,7 +162,7 @@ jobs:
 
       - name: Fetch company career boards and keyless sources
         # Company ATS boards (automation/companies.json) for every role; the
-        # remote job boards only for BA and SDE, as before. About 2-3
+        # remote job boards only for BA, SDE and Communications. About 2-3
         # minutes, mostly Workday paging.
         continue-on-error: true
         timeout-minutes: 15
@@ -171,7 +172,7 @@ jobs:
           ROLE: ${{ matrix.role }}
         run: |
           sources=ats
-          case "$ROLE" in ba|sde) sources=all ;; esac
+          case "$ROLE" in ba|sde|comms) sources=all ;; esac
           python automation/api_sources.py \
             --role "$ROLE" \
             --profile "profiles/$ROLE.json" \

@@ -235,13 +235,12 @@ export function experiencePriority(job: Job): number {
 
 /**
  * Ranking used by the Software Development Engineer track. The profile targets
- * 3-8 years, so listings whose experience range overlaps that band come first,
+ * 3-8 years (Communications passes its own 4-10 year band), so listings whose experience range overlaps that band come first,
  * then ones that only touch it, then roles that are clearly too senior, and
  * entry-level roles last. The score is still the tie-breaker inside each band.
  */
-export function experienceBandPriority(job: Job): number {
-  const BAND_LO = 3;
-  const BAND_HI = 8;
+export function experienceBandPriority(job: Job, band: [number, number] = [3, 8]): number {
+  const [BAND_LO, BAND_HI] = band;
   const text = `${job.title} ${job.snippet ?? ""}`.toLowerCase();
   // Title overrides first: a "Principal" title extracts an 8-year fallback,
   // which would otherwise look squarely in-band.

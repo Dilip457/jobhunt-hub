@@ -4090,6 +4090,10 @@ a.ticker-item:focus-visible {
 
 /* Fewer live tracks than columns: fill the row instead of leaving a gap. */
 @media (min-width: 1181px) {
+  .intro-roles-cinematic .destination-grid[data-count="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .intro-roles-cinematic .destination-grid[data-count="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -4212,5 +4216,684 @@ a.ticker-item:focus-visible {
   .track-toggle,
   .track-knob {
     transition: none;
+  }
+}
+
+/* ── Communications: Aditya's fan theme (components/RcbStadium.tsx) ──────────
+   A stadium scoreboard over a night at the M. Chinnaswamy Stadium, with
+   floodlights that switch on and off. Fan-made: red, black and gold, drawn
+   cricket graphics, no official marks. */
+
+.theme-rcb {
+  --rcb-red: #ec1c24;
+  --rcb-red-deep: #a4101a;
+  --rcb-gold: #e2b647;
+  --rcb-led: "Consolas", "Cascadia Mono", "SFMono-Regular", ui-monospace, monospace;
+}
+
+.theme-rcb .dashboard-glow-red {
+  background: radial-gradient(circle, rgba(236, 28, 36, 0.85) 0%, rgba(236, 28, 36, 0.4) 32%, rgba(236, 28, 36, 0.1) 56%, transparent 72%);
+}
+
+.theme-rcb .dashboard-glow-blue {
+  background: radial-gradient(circle, rgba(226, 182, 71, 0.55) 0%, rgba(226, 182, 71, 0.22) 32%, rgba(226, 182, 71, 0.06) 56%, transparent 72%);
+}
+
+.theme-rcb[data-floodlights="off"] .dashboard-glow-blue {
+  background: radial-gradient(circle, rgba(70, 110, 220, 0.6) 0%, rgba(70, 110, 220, 0.22) 32%, transparent 70%);
+}
+
+.theme-rcb .brand-copy span {
+  color: var(--rcb-gold);
+  letter-spacing: 0.18em;
+}
+
+.rcb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The LED scoreboard */
+.rcb-board {
+  position: relative;
+  padding: 18px;
+  border: 2px solid #24242b;
+  border-radius: 18px;
+  background: #070708;
+  box-shadow:
+    0 0 0 6px #121216,
+    0 30px 80px rgba(0, 0, 0, 0.6),
+    inset 0 0 60px rgba(236, 28, 36, 0.08);
+}
+
+.rcb-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1.6px) 0 0 / 6px 6px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.rcb-board-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  color: var(--rcb-gold);
+  font: 700 12px var(--rcb-led);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.rcb-chant {
+  color: var(--rcb-red);
+  text-shadow: 0 0 10px rgba(236, 28, 36, 0.8);
+}
+
+.rcb-ticker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 92px;
+  overflow: hidden;
+  border: 1px solid #3a0a0e;
+  border-radius: 10px;
+  background: linear-gradient(#0d0203, #160406);
+}
+
+.rcb-ticker.is-flash {
+  animation: rcb-flash 0.9s steps(6);
+}
+
+.rcb-ticker-track {
+  display: flex;
+  flex: none;
+  white-space: nowrap;
+  animation: rcb-scroll 60s linear infinite;
+  will-change: transform;
+}
+
+.rcb-ticker-copy {
+  display: flex;
+  flex: none;
+}
+
+.rcb-ticker-item {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 28px;
+  color: #ffd36b;
+  font: 700 44px/1 var(--rcb-led);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 8px rgba(255, 190, 70, 0.9), 0 0 22px rgba(236, 28, 36, 0.6);
+}
+
+.rcb-ticker-item b {
+  color: #ff4a50;
+  text-shadow: 0 0 10px rgba(255, 60, 70, 0.95);
+}
+
+.rcb-ticker-item i {
+  padding-left: 28px;
+  color: #ffd36b;
+  font-style: normal;
+}
+
+@keyframes rcb-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes rcb-flash {
+  0%,
+  100% {
+    filter: none;
+  }
+
+  20%,
+  60% {
+    filter: brightness(2.2) saturate(1.4);
+  }
+
+  40%,
+  80% {
+    filter: brightness(0.3);
+  }
+}
+
+.rcb-score {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+}
+
+.rcb-cell {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #23232a;
+  border-radius: 10px;
+  background: #0c0c0e;
+}
+
+.rcb-cell dt {
+  color: var(--dim);
+  font: 700 11px var(--rcb-led);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.rcb-cell dd {
+  margin: 4px 0 0;
+  color: #fff;
+  font: 700 40px/1 var(--rcb-led);
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+  white-space: nowrap;
+}
+
+.rcb-cell small {
+  color: var(--dim);
+  font: 600 11px var(--rcb-led);
+}
+
+.rcb-cell.is-red dd {
+  color: #ff4a50;
+  text-shadow: 0 0 12px rgba(255, 60, 70, 0.8);
+}
+
+.rcb-cell.is-gold dd {
+  color: var(--rcb-gold);
+  text-shadow: 0 0 12px rgba(226, 182, 71, 0.7);
+}
+
+/* The stadium: full width, with the scene on a canvas behind the copy. */
+.rcb-stadium {
+  --rcb-stage: 300px;
+  position: relative;
+  isolation: isolate;
+  width: 100vw;
+  min-height: 760px;
+  margin: 28px 0 24px calc(50% - 50vw);
+  overflow: hidden;
+  background: #07070c;
+}
+
+.rcb-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rcb-stadium-inner {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 34px 24px calc(var(--rcb-stage) + 24px);
+}
+
+.rcb-stadium-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rcb-kicker {
+  margin: 0;
+  color: var(--rcb-gold);
+  font: 700 12px var(--rcb-led);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.rcb-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(10, 10, 14, 0.6);
+  color: #fff;
+  font: 700 11px var(--rcb-led);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.rcb-switch:focus-visible {
+  outline: 2px solid var(--rcb-gold);
+  outline-offset: 3px;
+}
+
+.rcb-switch-track {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #2a2f44;
+  transition: background 0.3s ease;
+}
+
+.rcb-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #9aa3bd;
+  transition:
+    transform 0.35s var(--ease-out),
+    background 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.rcb-switch[aria-checked="true"] .rcb-switch-track {
+  background: linear-gradient(90deg, var(--rcb-red), var(--rcb-gold));
+}
+
+.rcb-switch[aria-checked="true"] .rcb-switch-knob {
+  transform: translateX(18px);
+  background: #fff8e6;
+  box-shadow: 0 0 12px 3px rgba(255, 240, 200, 0.85);
+}
+
+.rcb-title {
+  max-width: 900px;
+  margin: 18px 0 0;
+  color: #fff;
+  font: 700 clamp(44px, 7vw, 100px) / 0.92 var(--font-display), sans-serif;
+  letter-spacing: -0.045em;
+}
+
+.rcb-name {
+  background: linear-gradient(100deg, #fff 10%, #ffb4b6 45%, var(--rcb-red) 70%, var(--rcb-gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.is-dark .rcb-name {
+  background: linear-gradient(100deg, #fff 10%, #c9d6ff 50%, var(--rcb-gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.rcb-greet {
+  max-width: 700px;
+  min-height: 2.9em;
+  margin: 22px 0 0;
+  color: #f1eef3;
+  font: 500 clamp(18px, 2vw, 23px) / 1.45 var(--font-display), sans-serif;
+}
+
+.rcb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.rcb-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 13px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s ease,
+    background 0.2s ease;
+}
+
+.rcb-btn:hover {
+  transform: translateY(-2px);
+}
+
+.rcb-btn.is-primary {
+  border-color: transparent;
+  background: var(--rcb-red);
+  box-shadow: 0 12px 40px rgba(236, 28, 36, 0.45);
+}
+
+.rcb-btn.is-primary:hover {
+  box-shadow: 0 16px 50px rgba(236, 28, 36, 0.6);
+}
+
+.rcb-btn.is-ghost {
+  background: transparent;
+}
+
+.rcb-chant-line {
+  margin: 18px 0 0;
+  color: var(--dim);
+  font: 600 13px var(--rcb-led);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.rcb-chant-line b {
+  color: var(--rcb-gold);
+}
+
+/* A broadcast-style caption naming the ground. */
+.rcb-venue {
+  position: absolute;
+  left: max(24px, calc(50% - 586px));
+  bottom: 22px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 16px 10px 10px;
+  border-left: 3px solid var(--rcb-gold);
+  border-radius: 4px 12px 12px 4px;
+  background: linear-gradient(90deg, rgba(10, 8, 12, 0.92), rgba(10, 8, 12, 0.6));
+  backdrop-filter: blur(6px);
+  animation: rcb-venue-in 0.9s var(--ease-out) 0.3s backwards;
+}
+
+.rcb-venue-tag {
+  grid-row: span 2;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--rcb-red);
+  color: #fff;
+  font: 700 10px var(--rcb-led);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.rcb-venue-name {
+  color: #fff;
+  font: 700 18px/1.1 var(--font-display), sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.rcb-venue-meta {
+  color: var(--rcb-gold);
+  font: 600 11px var(--rcb-led);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.is-dark .rcb-venue {
+  border-left-color: #9fb3ff;
+}
+
+.is-dark .rcb-venue-meta {
+  color: #c9d6ff;
+}
+
+@keyframes rcb-venue-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.rcb-fan-note {
+  margin: 28px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Job cards at Chinnaswamy: a ball seam in the corner, a gold score badge,
+   turf stripes along the foot and a red-gold border that runs round on hover. */
+.theme-rcb .job-face {
+  border-color: rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(236, 28, 36, 0.16), transparent 55%),
+    linear-gradient(180deg, #141017, #0e0d12);
+}
+
+.theme-rcb .job-back {
+  background:
+    radial-gradient(120% 90% at 0% 100%, rgba(226, 182, 71, 0.12), transparent 55%),
+    #120f15;
+}
+
+.theme-rcb .job-bloom {
+  top: -70px;
+  right: -70px;
+  width: 170px;
+  height: 170px;
+  border: 2px dashed rgba(226, 182, 71, 0.28);
+  background: radial-gradient(closest-side, rgba(200, 16, 28, 0.35), transparent);
+  opacity: 1;
+  transition: transform 1.2s var(--ease-out);
+}
+
+.theme-rcb .job-card:hover .job-bloom {
+  transform: rotate(140deg);
+}
+
+.theme-rcb .job-front::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #1f6a33 0 18px, #185a2b 18px 36px);
+  opacity: 0.85;
+}
+
+.theme-rcb .job-front::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--rcb-angle, 0deg), transparent 0 70%, var(--rcb-red) 80%, var(--rcb-gold) 88%, transparent 95%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+@property --rcb-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.theme-rcb .job-card:hover .job-front::before {
+  opacity: 1;
+  animation: rcb-orbit 2.4s linear infinite;
+}
+
+@keyframes rcb-orbit {
+  to {
+    --rcb-angle: 360deg;
+  }
+}
+
+.theme-rcb .job-card:hover .job-face {
+  box-shadow: 0 24px 60px -24px rgba(236, 28, 36, 0.45);
+}
+
+.theme-rcb .job-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: conic-gradient(var(--rcb-gold) calc(var(--score, 70) * 1%), rgba(255, 255, 255, 0.08) 0);
+  text-align: center;
+}
+
+.theme-rcb .job-score::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #121016;
+}
+
+.theme-rcb .job-score b,
+.theme-rcb .job-score small {
+  position: relative;
+  z-index: 1;
+}
+
+.theme-rcb .job-score b {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+
+.theme-rcb .job-score small {
+  margin-top: 1px;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.theme-rcb .job-new {
+  border-color: var(--rcb-gold);
+  background: var(--rcb-gold);
+  color: #160304;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.theme-rcb .job-card:hover .apply-btn,
+.theme-rcb .apply-btn:hover,
+.theme-rcb .apply-btn:focus-visible {
+  border-color: var(--rcb-red);
+  background: var(--rcb-red);
+  color: #fff;
+}
+
+.theme-rcb .apply-btn {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: #fff;
+  color: #120406;
+}
+
+/* Lights off: the cards cool to moonlight. */
+.theme-rcb[data-floodlights="off"] .job-face {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(90, 120, 220, 0.14), transparent 55%),
+    linear-gradient(180deg, #0f1220, #0b0d16);
+}
+
+.theme-rcb[data-floodlights="off"] .job-front::after {
+  background: repeating-linear-gradient(90deg, #1b2a3a 0 18px, #16222f 18px 36px);
+}
+
+@media (max-width: 760px) {
+  .rcb-board {
+    padding: 12px;
+  }
+
+  .rcb-ticker {
+    height: 66px;
+  }
+
+  .rcb-ticker-item {
+    font-size: 30px;
+  }
+
+  .rcb-score {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .rcb-cell dd {
+    font-size: 30px;
+  }
+
+  .rcb-cell dd.rcb-time {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .rcb-stadium {
+    --rcb-stage: 230px;
+    min-height: 760px;
+  }
+
+  .rcb-stadium-inner {
+    padding: 24px 16px calc(var(--rcb-stage) + 16px);
+  }
+
+  .rcb-actions .rcb-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .rcb-venue {
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+  }
+
+  .rcb-venue-name {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rcb-ticker-track,
+  .rcb-ticker.is-flash,
+  .rcb-venue,
+  .theme-rcb .job-card:hover .job-front::before {
+    animation: none;
+  }
+
+  .rcb-ticker-track,
+  .rcb-ticker-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .rcb-ticker-copy + .rcb-ticker-copy,
+  .rcb-ticker-item + .rcb-ticker-item {
+    display: none;
+  }
+
+  .rcb-ticker {
+    height: auto;
+    padding: 14px 0;
+  }
+
+  .rcb-ticker-item {
+    display: block;
+    padding: 0 16px;
+    font-size: clamp(18px, 3vw, 28px);
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .rcb-ticker-item i {
+    display: none;
   }
 }

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       paused:
-        description: "Roles to pause, comma separated (genai,data,uiux,ba,sde), or none"
+        description: "Roles to pause, comma separated (genai,data,uiux,ba,sde,comms), or none"
         required: true
         default: none
         type: string

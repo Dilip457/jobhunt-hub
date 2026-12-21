@@ -16,7 +16,7 @@ from typing import Dict, Tuple
 PROFILES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "profiles")
 
 # Display and publish order.
-ROLE_ORDER = ("genai", "data", "uiux", "ba", "sde")
+ROLE_ORDER = ("genai", "data", "uiux", "ba", "sde", "comms")
 
 
 def load_profiles(profiles_dir: str = PROFILES_DIR) -> Dict[str, dict]:
@@ -39,7 +39,7 @@ def _ordered(slugs) -> Tuple[str, ...]:
 
 PROFILES = load_profiles()
 ROLES: Tuple[str, ...] = _ordered(PROFILES)
-# Vendor scraper repo per role (BA and SDE reuse the UI/UX pipeline).
+# Vendor scraper repo per role (BA, SDE and Communications reuse the UI/UX pipeline).
 REPOS: Dict[str, str] = {slug: PROFILES[slug]["repo"] for slug in ROLES if PROFILES[slug].get("repo")}
 # Optional pinned commit per vendor repo; empty means the default branch.
 REFS: Dict[str, str] = {slug: PROFILES[slug].get("repo_ref", "") for slug in ROLES}

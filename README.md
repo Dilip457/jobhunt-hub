@@ -1,6 +1,6 @@
 # JobHunt India
 
-A public, daily-updated job portal for five role tracks — **GenAI**, **Data Engineering**, **UI/UX**, **Business Analyst** and **Software Development Engineer (SDE)** — built from existing Python scrapers.
+A public, daily-updated job portal for six role tracks — **GenAI**, **Data Engineering**, **UI/UX**, **Business Analyst**, **Software Development Engineer (SDE)** and **Communications** — built from existing Python scrapers.
 
 > **UI/UX and SDE are paused** (since 2026-12-21): they are not scraped and their gates, cards and tabs are hidden. The owner turns any track on or off with a hidden switch — see [Pause or resume a role track](#pause-or-resume-a-role-track).
 
@@ -8,6 +8,7 @@ A public, daily-updated job portal for five role tracks — **GenAI**, **Data En
 
 - **UI:** Next.js on Vercel
 - **Scraper:** GitHub Actions only — **direct portal scrapers** (Naukri, Foundit, Indeed, Shine, SimplyHired) + LinkedIn, plus company career boards and keyless feeds (no PC required)
+- **Communications:** internal, corporate and external comms, MarComm and PR, with Cutshort as an extra source, product companies and remote/hybrid ranked first, and its own RCB fan theme — see [Communications track](#communications-track-adityas-fan-theme).
 - **Business Analyst:** the UI/UX vendor pipeline with BA config, scoring and title filters, plus IIBA Career Center, Wellfound, Remote OK and We Work Remotely. Fresher and 1–3 year roles rank first.
 - **Data:** compact JSON on an orphan `data` branch
 - **Database:** none
@@ -38,12 +39,12 @@ GitHub Actions (03:00 IST or manual — runs entirely in the cloud, no PC needed
             │
             ▼
    orphan `data` branch (single commit, JSON is MERGED, never clobbered)
-     manifest.json · genai.json · data.json · uiux.json · ba.json · sde.json
+     manifest.json · genai.json · data.json · uiux.json · ba.json · sde.json · comms.json
             │
             ▼
 Vercel — Next.js
   ├─ /                    cinematic role selection (Three.js)
-  ├─ /jobs/genai|data|uiux|ba|sde shareable dashboards + filters
+  ├─ /jobs/genai|data|uiux|ba|sde|comms shareable dashboards + filters
   ├─ /api/jobs       reads the data branch (60s cache)
   ├─ /api/refresh    dispatches the workflow
   └─ /api/status     polls the GitHub Actions run
@@ -64,7 +65,7 @@ jobhunt-hub/
 ├─ tests/                         # pytest: export, scoring, publish merge, roles
 ├─ automation/
 │  ├─ run_source.py               # run a vendor scraper with portal overrides
-│  ├─ portal_scrapers.py          # direct Naukri / Foundit / Indeed / Shine / SimplyHired scrapers
+│  ├─ portal_scrapers.py          # direct Naukri / Foundit / Indeed / Shine / SimplyHired (+ IIBA, Wellfound, Cutshort) scrapers
 │  ├─ api_sources.py              # company career boards + keyless feeds
 │  ├─ companies.json              # company career boards (edit freely, no key)
 │  ├─ validate_companies.py       # check companies.json against the live feeds
@@ -81,11 +82,12 @@ jobhunt-hub/
 │  ├─ data.json
 │  ├─ uiux.json
 │  ├─ ba.json
-│  └─ sde.json
+│  ├─ sde.json
+│  └─ comms.json
 └─ web/                           # Next.js 16 app (Vercel root)
    ├─ app/
    │  ├─ page.tsx                 # cinematic intro
-   │  ├─ jobs/[role]/page.tsx     # /jobs/genai · /jobs/data · /jobs/uiux · /jobs/ba · /jobs/sde
+   │  ├─ jobs/[role]/page.tsx     # /jobs/genai · /jobs/data · /jobs/uiux · /jobs/ba · /jobs/sde · /jobs/comms
    │  ├─ globals.css
    │  └─ api/{jobs,refresh,status}/route.ts
    ├─ components/                 # intro, dashboard, filters, cards
@@ -207,22 +209,54 @@ BA is an **entry-level-first** track: `api_sources.py` and `export.py` boost fre
 graduate, junior and 1–3 year titles and push senior/lead/manager titles down. The dashboard
 applies the same priority when sorting by score, so fresher and 1–3 year roles appear first.
 
+### Communications track (Aditya's fan theme)
+
+The sixth track, `comms`, searches for **internal, corporate and external communications,
+marketing communications (MarComm) and PR** roles: Internal Communications Lead and
+Specialist, Corporate and External Communications Specialist, Marketing and Communications,
+People and Culture communications, employer brand and employee engagement. It is live by
+default and scraped daily.
+
+- **Sources:** the vendor pipeline (LinkedIn, company career pages, Naukri, Indeed, Foundit,
+  Shine, TimesJobs, Wellfound, Glassdoor), the direct portal scrapers, **Cutshort** (new),
+  Wellfound's communications and PR pages, company ATS boards and the keyless remote feeds.
+  **Instahyre is not scraped:** its search sits behind a Cloudflare bot challenge.
+- **Titles:** an allow-list (`COMMS_TITLE`) with exclusions for the other families that say
+  "communication": telecom and network engineers, communication designers, soft-skills
+  trainers, customer support, BPO and sales.
+- **Ranking:** a 4–10 year band (the candidate has about 6.5 years), **product companies
+  first** (IT services, consulting and staffing firms rank lower) and a boost for
+  **remote or hybrid** work.
+- **Privacy:** this repo is public, so the resume profile in `run_source.py` is generic. It has
+  no name, contact details or employer history.
+
+`/jobs/comms` has its own theme for the candidate, Aditya, a Royal Challengers Bengaluru fan.
+An LED **scoreboard** sits on top, with a greeting that changes with every scrape (20 lines,
+always naming Aditya) plus open jobs, companies, remote/hybrid and the last scrape time.
+Below it is a night at the **M. Chinnaswamy Stadium**, drawn live: floodlights, a crowd doing
+a wave, LED boundary boards and the pitch. **Floodlights** switch on and off. Off gives a
+moonlit night with the city lights, covers on the pitch and fireflies, and the choice is
+remembered. A new scrape flashes the board and hits a six into the greeting. The job cards
+are stadium-themed too: a ball seam, a gold match ring, turf stripes and a red-gold border on
+hover. It is fan-made, with colours, chants and drawn cricket graphics only. There is no
+official crest, no player names and no league marks, and a note under the jobs says so.
+
 ### Company career boards and keyless extra sources
 
 `automation/api_sources.py` reads company career sites through the job feeds of the hiring
 systems behind them, plus a few remote job boards. The main scrape runs with `--no-apis`
 because the direct scrapers are the primary source; the workflow's **Fetch company career
 boards and keyless sources** step then runs this module: the company boards for **every
-role**, the remote boards for `ba` and `sde` only. None of these sources needs a key, an
+role**, the remote boards for `ba`, `sde` and `comms` only. None of these sources needs a key, an
 account or a card. The company boards take about 2–3 minutes per role.
 
 | Source | What it adds |
 |---|---|
 | **Company career boards** | Openings straight from about 240 companies' own hiring systems: Workday (Accenture, Citi, NVIDIA, Cisco, Salesforce, Adobe, …), Greenhouse (Okta, Databricks, MongoDB, Stripe, …), Lever (Paytm, Meesho, CRED, …), Ashby (Sarvam AI, Supabase, OpenAI, …) and SmartRecruiters (Bosch, ServiceNow, Freshworks, …). Published as "Company Career Pages". |
-| **Remotive** | Remote roles (BA, SDE) |
-| **Himalayas** | Remote roles (BA, SDE) |
-| **Remote OK** | Remote roles (BA, SDE) |
-| **We Work Remotely** | Remote roles, RSS feed (BA, SDE) |
+| **Remotive** | Remote roles (BA, SDE, Communications) |
+| **Himalayas** | Remote roles (BA, SDE, Communications) |
+| **Remote OK** | Remote roles (BA, SDE, Communications) |
+| **We Work Remotely** | Remote roles, RSS feed (BA, SDE, Communications) |
 
 The board list lives in `automation/companies.json`. A board is a token from the careers
 URL (`boards.greenhouse.io/<token>`, `jobs.lever.co/<token>`, `jobs.ashbyhq.com/<token>`,
@@ -278,8 +312,8 @@ role's scrape keeps failing the agent re-runs all roles at most every 4 hours
 
 1. A clean boot screen loads the scene; no role cards are shown during this step.
 2. A four-second close-up of the guide says **“HI.”** against red/blue rim light. Role cards are still hidden.
-3. The camera pulls back to reveal an illuminated path and five gates.
-4. The guide turns and walks to the selector; a bottom dock offers GenAI, Data Engineering, UI/UX, Business Analyst and SDE (a bottom sheet on phones).
+3. The camera pulls back to reveal an illuminated path and a gate per live track (six when every track is on).
+4. The guide turns and walks to the selector; a bottom dock offers the live tracks — GenAI, Data Engineering, UI/UX, Business Analyst, SDE and Communications (a bottom sheet on phones).
 5. In role selection, drag the guide left or right to inspect the front, side and back. **Auto-rotate** is off by default and can be turned on from the dock; dragging always works.
 6. Choosing a destination animates the turn, walk and arrival before opening `/jobs/<role>`.
 
@@ -303,7 +337,7 @@ The dashboard is one click away in every degraded mode:
 The logo is **Next Step**: three 3D steps with a red dot climbing them, the site's "find your next move" in one mark. It is the same in the header, the intro, the boot screen and the browser tab, and it rests on the top step under reduced motion.
 
 Each role lives at a clean, shareable URL — `/jobs/genai`, `/jobs/data`, `/jobs/uiux` and
-`/jobs/ba`, `/jobs/sde` — and filter parameters are preserved in the URL.
+`/jobs/ba`, `/jobs/sde`, `/jobs/comms` — and filter parameters are preserved in the URL.
 
 Each role page, in the role's own colour:
 
@@ -311,7 +345,7 @@ Each role page, in the role's own colour:
   counts, the top match, then the jobs new since the last scrape, best match first;
 - the title beside the gate the guide walked through, with the role's job, company and source counts;
 - **Best match right now** as a solid tile, beside **How the top match scores**: a radar of
-  that job's role fit, skills, tools and (for BA and SDE) experience fit, and every job of
+  that job's role fit, skills, tools and (for BA, SDE and Communications) experience fit, and every job of
   the role by match band. The parts come from the role file, or are read from the listing
   in the browser until the next scrape publishes them;
 - the filters (they scroll with the page), then 8 job cards per page (four across on wide
@@ -497,13 +531,15 @@ Scrapers and keyless feeds fail in different ways, so the pipeline uses both:
 | LinkedIn | ✅ works | guest API |
 | **Naukri** | ✅ direct scrape | real Chrome; bundled headless shell gets `403` |
 | **Foundit** | ✅ direct scrape | public `/middleware/jobsearch` JSON |
-| **Shine** | ✅ direct scrape | static HTML search pages |
+| **Shine** | ✅ direct scrape | static HTML search pages (title selector updated for Shine's late-2026 layout) |
 | **Indeed** | ⚠️ IP-blocked | Cloudflare `403 Security Check - Indeed.com` from Azure runner IPs, on every path |
 | **SimplyHired** (Indeed inventory) | ✅ via WARP (optional) | Indeed's sister site; same Indian listings |
 | Company career boards | ✅ works (every role) | Workday / Greenhouse / Lever / Ashby / SmartRecruiters, no key |
 | **IIBA Career Center** | ✅ works (BA only) | plain HTTP; the BA-specific board |
-| **Wellfound** | ✅ works (BA only) | India + unrestricted remote only |
-| **Remote OK / We Work Remotely** | ✅ works (BA only) | keyless remote feeds |
+| **Wellfound** | ✅ works (BA, Communications) | India + unrestricted remote only |
+| **Cutshort** | ✅ works (Communications only) | plain HTTP; `__NEXT_DATA__` on `/jobs/<slug>-jobs` |
+| **Instahyre** | ❌ not scraped | Cloudflare bot challenge |
+| **Remote OK / We Work Remotely** | ✅ works (BA, SDE, Communications) | keyless remote feeds |
 
 Cloud runs use `--no-apis`, so only the direct scrapers + LinkedIn publish by default.
 

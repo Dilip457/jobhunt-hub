@@ -1,14 +1,15 @@
 # Architecture — JobHunt Hub
 
-A zero-cost, cloud-only job board for five role tracks:
+A zero-cost, cloud-only job board for six role tracks:
 
 - **GenAI / AI Engineering**
 - **Data Engineering**
 - **UI / UX Design**
 - **Business Analyst** (entry-level first: fresher and 1–3 year roles rank above senior roles)
 - **Software Development Engineer** (3–8 year roles rank first)
+- **Communications** (internal, corporate, external comms and PR; 4–10 years, product companies and remote/hybrid first)
 
-It aggregates jobs from Naukri, Foundit, Indeed, Shine, LinkedIn and company career pages, plus BA-specific sources (IIBA Career Center, Wellfound, Remote OK, We Work Remotely), publishes them as compact JSON, and serves them through a Next.js app on Vercel.
+It aggregates jobs from Naukri, Foundit, Indeed, Shine, LinkedIn and company career pages, plus BA-specific sources (IIBA Career Center, Wellfound, Remote OK, We Work Remotely) and Cutshort for Communications, publishes them as compact JSON, and serves them through a Next.js app on Vercel.
 
 | Item | Value |
 |---|---|
@@ -26,7 +27,7 @@ It aggregates jobs from Naukri, Foundit, Indeed, Shine, LinkedIn and company car
 ## 1. What the system does
 
 1. Every morning, GitHub Actions runs the scraping workflow.
-2. Five independent scrapers collect jobs for the five role tracks. Business Analyst and SDE reuse the UI/UX vendor pipeline with BA config and scoring, and adds its own portal and API sources.
+2. Six independent scrapers collect jobs for the six role tracks. Business Analyst, SDE and Communications reuse the UI/UX vendor pipeline with BA config and scoring, and adds its own portal and API sources.
 3. The results are merged with the previous published data.
 4. The merged JSON is force-pushed to an orphan `data` branch.
 5. Vercel serves a Next.js UI and API routes that read that JSON.
@@ -77,7 +78,7 @@ flowchart LR
     subgraph GitHub["GitHub"]
         API["GitHub REST API"]
         ACTIONS["Actions: scrape.yml"]
-        DATA["data branch<br/>genai.json · data.json · uiux.json · ba.json · sde.json · manifest.json"]
+        DATA["data branch<br/>genai.json · data.json · uiux.json · ba.json · sde.json · comms.json · manifest.json"]
         MAIN["main branch<br/>web/ + automation/"]
     end
 
@@ -164,9 +165,10 @@ URL validation is already skipped in CI (`--no-validate`), so the remaining cost
 | **Indeed SEO** | Search-engine-style pages through WARP | `warp` job |
 | **SimplyHired** | `curl_cffi` through WARP | `warp` job |
 | **Company career boards** | Workday/Greenhouse/Lever/Ashby/SmartRecruiters job feeds for ~240 companies (`companies.json`) | `scrape` job's extra-sources step, every role; `--no-apis` in the main scrape |
-| **Keyless remote feeds** | Remotive, Himalayas, Remote OK, We Work Remotely | `scrape` job's extra-sources step (BA, SDE) |
+| **Keyless remote feeds** | Remotive, Himalayas, Remote OK, We Work Remotely | `scrape` job's extra-sources step (BA, SDE, Communications) |
 | **IIBA Career Center** | Server-rendered search page (plain HTTP) | `scrape` job (BA only) |
-| **Wellfound** | Embedded Apollo state in the role page | `scrape` job (BA only) |
+| **Wellfound** | Embedded Apollo state in the role page | `scrape` job (BA, Communications) |
+| **Cutshort** | `__NEXT_DATA__` on server-rendered `/jobs/<slug>-jobs` pages | `scrape` job (Communications only) |
 | **Remote OK** | Public remote jobs API | BA API step |
 | **We Work Remotely** | Public RSS feed | BA API step |
 
@@ -232,6 +234,42 @@ artifact. `profiles/sde.json` asks for the whole vendor registry — `company_pa
 where BA and UI/UX run two sources; `run_source.py` drops any name the vendor does not
 register, so this list can safely stay ahead of the vendor.
 
+### 4.2.3 Communications track
+
+The sixth track (`comms`), built for one candidate's search: internal, corporate, external and
+marketing communications and PR, about 6.5 years of experience, Bengaluru with remote or
+hybrid work, at product companies. It is live by default (no `"paused"` in
+`profiles/comms.json`). Like BA and SDE it reuses `Dilip457/UI-UX-Job_Hunt`; `run_source.py`
+registers `COMMS_RESUME_PROFILE`, `COMMS_HIGH_WEIGHT_KEYWORDS`, `COMMS_MEDIUM_WEIGHT_KEYWORDS`,
+`COMMS_ROLE_KEYWORDS` and a company-pages title list, and `_patch_comms_scoring` overrides the
+role, tool and experience scores (a 4–10 year band). The resume profile is generic on purpose:
+this repository is public, so it carries no name, contact details or employer history.
+
+Titles are an allow-list, like BA: `COMMS_TITLE` in `api_sources.py` keeps communications,
+comms, MarComm, public/media relations, PR manager/specialist/lead, corporate affairs,
+employer brand and employee engagement titles, and `COMMS_TITLE_EXCLUDE` drops the other
+families that say "communication": telecom, RF, network and unified-communications
+engineering, communication designers, soft-skills and English trainers, customer support,
+BPO, sales, medical/scientific writing and internships. `title_tracks()` gives a comms title
+to `comms` alone, after the BA check.
+
+Ranking has three nudges, applied the same way in `api_sources.score_job` (portal and keyless
+sources) and `export.priority_score` (the vendor pipeline):
+
+- **Experience band 4–10 years** (`comms_band_adjust` / `comms_score`): in band up, junior and
+  intern down, director/VP/head-of slightly down.
+- **Product company first** (`comms_fit_adjust`): IT services, consulting, outsourcing and
+  staffing firms (`COMMS_SERVICES_COMPANY`) lose 8 points.
+- **Remote or hybrid** (`comms_fit_adjust`): a location or description that says remote,
+  hybrid or work from home gains 4 points.
+
+Sources: the vendor registry (LinkedIn, company pages, Naukri, Indeed, Foundit, Shine,
+TimesJobs, Wellfound, Glassdoor), the direct portal scrapers, **Cutshort** (new, comms only),
+Wellfound's communications and PR role pages, company ATS boards and the keyless remote
+feeds. Instahyre is not scraped: its search sits behind a Cloudflare bot challenge.
+
+The comms dashboard has its own fan theme for the candidate, an RCB supporter (§4.5.2).
+
 ### 4.3 Publisher — `publish.py`
 
 The publisher is deliberately conservative:
@@ -251,7 +289,7 @@ The publisher is deliberately conservative:
 The `web/` directory is a Next.js 16 app deployed with **Root Directory = `web`**.
 
 - `/` is the cinematic entry point: a Three.js close-up greeting, pullback, illuminated path and role selection.
-- `/jobs/genai`, `/jobs/data`, `/jobs/uiux`, `/jobs/ba` and `/jobs/sde` are static, shareable dashboards.
+- `/jobs/genai`, `/jobs/data`, `/jobs/uiux`, `/jobs/ba`, `/jobs/sde` and `/jobs/comms` are static, shareable dashboards.
 - `/jobs/[role]` is pre-rendered for the five known roles; any other slug redirects to `/`.
 - The dashboard is a client component with filters, a role switcher, numbered pages of 8 jobs and shareable query parameters (including `page`).
 - It opens with what changed and what is best, before the list: a ticker of jobs new since the last scrape, the role's gate beside the title, the best match as a solid tile, and how that match earns its score (a radar of its `score_parts`: role fit, skills, tools, and experience fit for BA and SDE) next to the role's jobs by match band. All of it is computed in the browser from the one role file the page already loads; nothing extra is fetched. When the file carries fewer than three parts (files from before the parts existed, or before the tools part was split out), the browser reads the same parts from the listing with a copy of the scraper's rules (`web/lib/estimate.ts`) and says so under the bars. The role's colour also runs down both edges of the page as a thin fixed light, the gate's strip carried over from the intro.
@@ -386,6 +424,37 @@ the card is focusable and Enter or Space does the same. Under
 `prefers-reduced-motion: reduce` the ticker stands still and scrolls, the gate, radar
 and edge lights hold, the light is off, and a click turns the card with no transition.
 
+### 4.5.2 Communications fan theme
+
+`/jobs/comms` swaps the standard hero for `RcbStadium.tsx`, made for the track's candidate,
+Aditya, a Royal Challengers Bengaluru fan. The rest of the dashboard (overview, filters,
+cards, pagination) is the shared one, restyled under `.theme-rcb`.
+
+- **Scoreboard** on top: an LED board whose ticker carries the greeting, the new-job count, the
+  top match and a fan chant; under it open jobs, companies, remote (with hybrid) and the last
+  scrape time in IST.
+- **Stadium** below: a canvas night at the M. Chinnaswamy Stadium (floodlight towers and beams,
+  a crowd doing a wave, LED boundary boards, the ground and a pitch with creases and stumps),
+  a broadcast-style venue caption, and a **floodlights switch**. On: towers power up one
+  after another. Off: a moonlit sky with stars, dark towers, the city's lit windows, rain
+  covers on the pitch and fireflies. The choice is kept in `localStorage`
+  (`jobhunt.rcb.floodlights`); the page's `data-floodlights` cools the cards to moonlight.
+- **Greeting per scrape** (`web/lib/greetings.ts`): 20 good-natured lines, picked by hashing
+  the file's `generated_at`, so everyone sees the same line for a scrape and the next scrape
+  brings another. The browser remembers the last line (`jobhunt.rcb.greeting`) and moves on
+  one if a new scrape hashes to it. A new scrape flashes the board and hits a six into the
+  greeting; "Hit a six" replays it.
+- **Job cards**: a ball seam in the corner that turns on hover, the score as a gold ring, a
+  gold New badge, turf stripes along the foot, a red-gold border that runs round on hover and
+  a white Apply that fills red.
+- The canvas draws only while on screen and the tab is visible, at most 1.5× pixel ratio. With
+  reduced motion it draws one still frame per change, the ticker stands still and wraps, and no
+  six is hit.
+
+Fan-made: colours, chants and drawn cricket graphics only, no official crest, player names or
+league marks, and a note under the jobs says the theme is not affiliated with the team, the
+IPL or the stadium.
+
 ### 4.6 GitHub API
 
 Vercel uses a fine-grained PAT with:
@@ -458,7 +527,7 @@ sequenceDiagram
     participant User as Browser
 
     Cron->>Prep: 21:30 UTC / 03:00 IST
-    Prep->>Prep: build matrix (genai, data, uiux, ba, sde)
+    Prep->>Prep: build matrix (genai, data, uiux, ba, sde, comms)
     Prep->>Scrape: matrix
     Prep->>Warp: matrix
 

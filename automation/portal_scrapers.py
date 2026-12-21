@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-portal_scrapers.py — Direct scrapers for Naukri, Foundit, Indeed and Shine.
+portal_scrapers.py — Direct scrapers for Naukri, Foundit, Indeed and Shine
+(plus SimplyHired, and IIBA, Wellfound and Cutshort for the tracks they suit).
 
 These replace the vendor scrapers that stopped working. No API key, no signup,
 no account. Two techniques:
@@ -180,6 +181,24 @@ def _warp_reconnect() -> bool:
 
 # ── Shine (plain HTTP) ────────────────────────────────────────────────────────
 
+def _shine_meta(art) -> tuple[str, str]:
+    """(location, experience) from a Shine card. Each meta item is labelled by
+    its icon (#result-card-icon-pin, -briefcase); older cards had one meta div,
+    whose whole text still names the city."""
+    location = experience = ""
+    for item in art.select('span[class*="result-card_meta-item"]'):
+        icon = item.select_one("use")
+        href = (icon.get("href") or icon.get("xlink:href") or "") if icon else ""
+        value = _text(item.select_one('span[class*="result-card_meta-text"]') or item)
+        if href.endswith("-pin"):
+            location = value
+        elif href.endswith("-briefcase"):
+            experience = value
+    if not location:
+        location = _text(art.select_one('div[class*="result-card_meta"]'))
+    return location, experience
+
+
 def fetch_shine(role: str, profile: Dict[str, Any], max_days: int) -> List[Dict[str, Any]]:
     session = _session()
     jobs: List[Dict[str, Any]] = []
@@ -202,18 +221,20 @@ def fetch_shine(role: str, profile: Dict[str, Any], max_days: int) -> List[Dict[
                 soup = BeautifulSoup(resp.text, "lxml")
                 for art in soup.select('article[itemprop="itemListElement"]'):
                     meta = art.select_one('meta[itemprop="url"]')
-                    link = art.select_one('h3[itemprop="name"] a')
+                    # The title heading was an h3 and is now an h2; match either.
+                    link = art.select_one('[itemprop="name"] a')
                     if not meta or not link:
                         continue
-                    location_node = art.select_one('div[class*="result-card_meta"]')
+                    location, experience = _shine_meta(art)
                     job = build_job(
                         role, "Shine",
                         _text(link),
                         _text(art.select_one('span[class*="result-card_company"]')),
-                        _text(location_node),
+                        location,
                         _clean(meta.get("content", "")),
                         _text(art),
                         _relative_date(_text(art.select_one('span[class*="result-card_posted"]'))),
+                        experience=experience,
                     )
                     if job:
                         jobs.append(job)
@@ -735,7 +756,11 @@ def fetch_iiba(role: str, profile: Dict[str, Any], max_days: int) -> List[Dict[s
 
 # ── Wellfound (BA-only, embedded Apollo state) ───────────────────────────────
 
-WELLFOUND_ROLE_URL = "https://wellfound.com/role/r/business-analyst"
+WELLFOUND_ROLE_URLS = {
+    "ba": ("https://wellfound.com/role/r/business-analyst",),
+    "comms": ("https://wellfound.com/role/r/communications-manager",
+              "https://wellfound.com/role/r/public-relations-manager"),
+}
 
 
 def _wellfound_location(item: Dict[str, Any]) -> Optional[str]:
@@ -761,18 +786,23 @@ def _wellfound_location(item: Dict[str, Any]) -> Optional[str]:
 
 
 def fetch_wellfound(role: str, profile: Dict[str, Any], max_days: int) -> List[Dict[str, Any]]:
-    if role != "ba":
-        return []
+    jobs: List[Dict[str, Any]] = []
     session = _session()
-    try:
-        response = session.get(WELLFOUND_ROLE_URL, timeout=TIMEOUT)
-        response.raise_for_status()
-    except Exception as exc:
-        print(f"[portal] wellfound: failed ({exc})", file=sys.stderr)
-        return []
+    for url in WELLFOUND_ROLE_URLS.get(role, ()):
+        try:
+            response = session.get(url, timeout=TIMEOUT)
+            response.raise_for_status()
+        except Exception as exc:
+            print(f"[portal] wellfound: {url} failed ({exc})", file=sys.stderr)
+            continue
+        jobs.extend(_wellfound_jobs(role, response.text))
+    print(f"[portal] wellfound: {len(jobs)} raw jobs", file=sys.stderr)
+    return jobs
 
+
+def _wellfound_jobs(role: str, page_html: str) -> List[Dict[str, Any]]:
     match = re.search(
-        r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', response.text, re.S
+        r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page_html, re.S
     )
     if not match:
         return []
@@ -823,8 +853,106 @@ def fetch_wellfound(role: str, profile: Dict[str, Any], max_days: int) -> List[D
             job["experience_max"] = int(item["yearsExperienceMax"])
             job["experience_source"] = "board"
         jobs.append(job)
+    return jobs
 
-    print(f"[portal] wellfound: {len(jobs)} raw jobs", file=sys.stderr)
+
+# ── Cutshort (server-rendered Next.js listing pages) ──────────────────────────
+#
+# cutshort.io/jobs/<slug>-jobs is a public, server-rendered page. Its
+# __NEXT_DATA__ carries the first 50 listings with title, company, locations,
+# remote type, experience range, description and jobFactSummary.postedDate,
+# newest first (older listings stay on the page; the max-days cutoff drops
+# them). Without a postedDate the id is used: it is a MongoDB ObjectId, whose
+# first 4 bytes are its creation time.
+
+CUTSHORT_BASE = "https://cutshort.io"
+CUTSHORT_SLUGS = {
+    "comms": ("internal-communications", "corporate-communications",
+              "public-relations", "marketing-communications",
+              "communications-manager"),
+}
+
+
+def _objectid_date(value: str) -> Optional[str]:
+    if not re.fullmatch(r"[0-9a-f]{24}", value or ""):
+        return None
+    created = datetime.fromtimestamp(int(value[:8], 16), tz=timezone.utc)
+    return created.date().isoformat()
+
+
+def _cutshort_location(item: Dict[str, Any]) -> str:
+    remote = str(item.get("remoteType") or "").lower()
+    places = [str(x) for x in (item.get("locations") or []) if x]
+    place = ", ".join(places) or str(item.get("locationsText") or "")
+    if remote in ("remote_only", "fully_remote", "remote"):
+        return "Remote"
+    if "hybrid" in remote and place:
+        return f"{place} (Hybrid)"
+    return place or ("Remote" if "remote" in remote else "")
+
+
+def _cutshort_jobs(role: str, page_html: str) -> List[Dict[str, Any]]:
+    match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page_html, re.S)
+    if not match:
+        return []
+    try:
+        data = json.loads(match.group(1))
+        queries = data["props"]["pageProps"]["dehydratedState"]["queries"]
+    except (ValueError, KeyError, TypeError):
+        return []
+    jobs: List[Dict[str, Any]] = []
+    for query in queries or []:
+        page = (((query or {}).get("state") or {}).get("data") or {}).get("data") or {}
+        for item in ((page.get("pageData") or {}).get("jobs") or []):
+            if not isinstance(item, dict):
+                continue
+            job_id = str(item.get("_id") or "")
+            url = _absolute(str(item.get("publicUrl") or ""), CUTSHORT_BASE)
+            location = _cutshort_location(item)
+            remote = str(item.get("remoteType") or "").replace("_", " ")
+            description = " ".join(filter(None, (
+                _clean(BeautifulSoup(item.get("sanitizedComment") or "", "html.parser").get_text(" ")),
+                " ".join(str(x) for x in (item.get("allSkills") or []) if x),
+                remote,
+            )))
+            exp = item.get("expRange") or {}
+            experience = ""
+            if exp.get("min") is not None and exp.get("max") is not None:
+                experience = f"{exp['min']}-{exp['max']} years"
+            job = build_job(
+                role, "Cutshort",
+                item.get("headline", ""),
+                (item.get("companyDetails") or {}).get("name") or "",
+                location,
+                url,
+                description,
+                to_date((item.get("jobFactSummary") or {}).get("postedDate"))
+                or _objectid_date(job_id),
+                f"cutshort:{job_id}" if job_id else None,
+                experience=experience,
+            )
+            if job:
+                jobs.append(job)
+    return jobs
+
+
+def fetch_cutshort(role: str, profile: Dict[str, Any], max_days: int) -> List[Dict[str, Any]]:
+    slugs = CUTSHORT_SLUGS.get(role, ())
+    if not slugs:
+        return []
+    session = _session()
+    jobs: List[Dict[str, Any]] = []
+    for slug in slugs:
+        url = f"{CUTSHORT_BASE}/jobs/{slug}-jobs"
+        try:
+            response = session.get(url, timeout=TIMEOUT)
+            response.raise_for_status()
+        except Exception as exc:
+            print(f"[portal] cutshort: {url} failed ({exc})", file=sys.stderr)
+            continue
+        jobs.extend(_cutshort_jobs(role, response.text))
+        time.sleep(1)
+    print(f"[portal] cutshort: {len(jobs)} raw jobs", file=sys.stderr)
     return jobs
 
 
@@ -838,6 +966,7 @@ SOURCES = (
     ("simplyhired", fetch_simplyhired),
     ("iiba", fetch_iiba),
     ("wellfound", fetch_wellfound),
+    ("cutshort", fetch_cutshort),
 )
 
 
