@@ -55,6 +55,17 @@ export const ROLES: RoleMeta[] = [
       "Software engineering roles — backend, full-stack, API and cloud — ranked by match to a .NET, Python, React and Azure profile.",
     pausedByDefault: true,
   },
+  {
+    slug: "comms",
+    label: "Communications",
+    shortLabel: "Comms",
+    fullLabel: "Communications",
+    description: "Internal, corporate, external comms, MarComm & PR",
+    accent: "#D4A72C",
+    accentSoft: "rgba(212, 167, 44, 0.16)",
+    blurb:
+      "Internal, corporate and external communications, marketing communications and PR. Roles at product companies, remote or hybrid work and the 4–10 year band rank first.",
+  },
 ];
 
 export const DEFAULT_ROLE: RoleSlug = "genai";

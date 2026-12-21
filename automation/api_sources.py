@@ -84,6 +84,12 @@ ROLE_SEARCH_TERMS = {
            "business systems analyst", "junior data analyst"],
     "sde": ["software engineer", "software development engineer", "backend engineer",
             "full stack developer", ".net developer"],
+    # Communications: internal, corporate and external comms, marcomm and PR.
+    # The first four are what the portal scrapers search (portal_scrapers._queries).
+    "comms": ["internal communications", "corporate communications",
+              "external communications", "marketing communications",
+              "communications specialist", "employee communications",
+              "public relations"],
 }
 
 # A job only counts if one of these appears in its title (keeps feeds on-topic).
@@ -104,6 +110,12 @@ ROLE_TITLE_TOKENS = {
             "sde", "backend", "back end", "full stack", "fullstack", ".net",
             "dotnet", "asp.net", "api developer", "application developer",
             "platform engineer", "developer", "engineer", "programmer"],
+    # Score tokens only: comms relevance is decided by COMMS_TITLE.
+    "comms": ["internal communication", "corporate communication",
+              "external communication", "marketing communication",
+              "employee communication", "communication", "comms", "marcomm",
+              "public relations", "media relations", "corporate affairs",
+              "employer brand", "employee engagement"],
 }
 
 # Titles that contain a role token but are clearly a different job family.
@@ -158,6 +170,8 @@ ROLE_TITLE_EXCLUDE = {
             # Not plain "fpga": "FPGA IP Software Development Engineer" is software.
             "asic", "pcb", "vlsi", "rtl", "analog", "design engineer",
             "design engineering", "signal integrity", "board design"],
+    # Comms uses an allow-list (COMMS_TITLE) plus COMMS_TITLE_EXCLUDE below.
+    "comms": [],
 }
 
 ROLE_SKILLS = {
@@ -183,6 +197,18 @@ ROLE_SKILLS = {
             "microservice", "docker", "kubernetes", "ci/cd", "github actions",
             "git", "flask", "entity framework", "mongodb", "redis",
             "unit test", "system design", "data structure", "algorithm"],
+    # From the Communications resume: internal, executive and risk comms,
+    # brand storytelling, campaigns, editorial work and the tools around them.
+    "comms": ["internal communication", "internal comms", "employee communication",
+              "executive communication", "leadership communication",
+              "change communication", "crisis communication", "risk communication",
+              "corporate communication", "external communication", "stakeholder",
+              "storytelling", "brand", "campaign", "newsletter", "town hall",
+              "content strategy", "editorial", "copyedit", "copywriting",
+              "press release", "media relations", "public relations", "social media",
+              "employer brand", "employee engagement", "intranet", "video script",
+              "seo", "b2b", "b2c", "canva", "cms", "sharepoint", "viva engage",
+              "yammer", "hubspot", "linkedin", "prompt engineering"],
 }
 
 # The entries of ROLE_SKILLS that name a product, language, framework or
@@ -200,6 +226,7 @@ ROLE_TOOLS = {
     "sde": ["c#", ".net", "dotnet", "asp.net", "python", "react", "javascript", "typescript",
             "java", "azure", "sql", "docker", "kubernetes", "github actions", "git", "flask",
             "entity framework", "mongodb", "redis"],
+    "comms": ["canva", "cms", "sharepoint", "viva engage", "yammer", "hubspot", "linkedin"],
 }
 
 # The BA track keeps only Business Analyst and Data Analyst titles. Any other
@@ -213,6 +240,33 @@ _W = r"[\s_-]+"
 BA_TITLE = re.compile(
     rf"(?<![a-z])(business{_W}analysts?|business{_W}analysis|business{_W}systems?{_W}analysts?|"
     rf"data{_W}analysts?|data{_W}analysis)(?![a-z])",
+    re.I,
+)
+
+# The Communications track keeps internal, corporate, external, employee and
+# marketing communications, PR and media relations, corporate affairs and
+# employer-brand / engagement titles. Like BA_TITLE it is an allow-list:
+# "communications" alone appears in too many other job families, so
+# COMMS_TITLE_EXCLUDE then drops telecom and network engineering, soft-skills
+# trainers, customer support and sales.
+COMMS_TITLE = re.compile(
+    rf"(?<![a-z])(communications?|comms|marcomms?|public{_W}relations|media{_W}relations|"
+    rf"pr{_W}(?:manager|specialist|lead|executive|consultant|director|head)|"
+    rf"corporate{_W}affairs|employer{_W}brand(?:ing)?|employee{_W}engagement|"
+    rf"internal{_W}engagement)(?![a-z])",
+    re.I,
+)
+COMMS_TITLE_EXCLUDE = re.compile(
+    r"(?<![a-z])(engineers?|developers?|technicians?|architects?|designers?|design|"
+    r"medical|scientific|clinical|"
+    r"telecom\w*|network\w*|rf|wireless|radio|satellite|optical|5g|lte|avionics|"
+    r"signal\w*|protocols?|embedded|firmware|hardware|unified|voip|"
+    r"data{_W}communications?|communications?{_W}(?:systems?|equipment|devices?)|"
+    r"customer{_W}communications?{_W}management|ccm|"
+    r"trainers?|teachers?|tutors?|faculty|soft{_W}skills?|english|"
+    r"language|voice{_W}process|bpo|call{_W}cent(?:er|re)|customer{_W}(?:support|service|care)|"
+    r"tele{_W}?call\w*|sales|business{_W}development|"
+    r"intern|internship|trainee|fresher|apprentice)(?![a-z])".replace("{_W}", _W),
     re.I,
 )
 
@@ -452,10 +506,17 @@ def _claim(role: str, low: str):
     return best
 
 
+def comms_title(low: str) -> bool:
+    """True for a Communications title (COMMS_TITLE, minus the exclusions)."""
+    return COMMS_TITLE.search(low) is not None and COMMS_TITLE_EXCLUDE.search(low) is None
+
+
 def _track_accepts(role: str, low: str) -> bool:
     """The track's own rule, before overlaps with other tracks are resolved."""
     if role == "ba":
         return BA_TITLE.search(low) is not None
+    if role == "comms":
+        return comms_title(low)
     # Internships are not full-time openings for the engineering/design tracks.
     if ENTRY_LEVEL_TITLE.search(low):
         return False
@@ -484,6 +545,10 @@ def _title_tracks(low: str) -> frozenset:
     # ("Business Analyst - Generative AI", "Associate - Financial Data Analysis").
     if BA_TITLE.search(low):
         return frozenset({"ba"})
+    # Communications titles are their own family ("Marketing Communications
+    # Manager" is not a UI/UX or GenAI job).
+    if comms_title(low):
+        return frozenset({"comms"})
     accepted = [role for role in OVERLAP_TRACKS if _track_accepts(role, low)]
     if "sde" in accepted:
         accepted = [
@@ -503,7 +568,7 @@ def _title_tracks(low: str) -> frozenset:
 
 def title_tracks(title: str) -> frozenset:
     """The tracks a newly scraped title goes to: BA alone for a BA_TITLE,
-    otherwise usually at most one of GenAI, Data, UI/UX and SDE (see the rules
+    Communications alone for a COMMS_TITLE, otherwise usually at most one of GenAI, Data, UI/UX and SDE (see the rules
     above)."""
     return _title_tracks(normalize_title(title).lower())
 
@@ -535,13 +600,18 @@ SDE_UNDER_TITLE = re.compile(
 
 def sde_band_adjust(title: str, snippet: str) -> float:
     """Bias SDE listings toward the 3-8 year band the profile targets."""
-    band_lo, band_hi = SDE_BAND
+    return _band_adjust(SDE_BAND, SDE_OVER_TITLE, SDE_UNDER_TITLE, title, snippet)
+
+
+def _band_adjust(band, over_title, under_title, title: str, snippet: str,
+                 over: float = -7.0) -> float:
+    band_lo, band_hi = band
     # Title overrides first. A "Principal" title extracts (8, None) from the
     # title fallback, which would otherwise look perfectly in-band and get the
     # boost meant for 3-8 year engineers.
-    if SDE_OVER_TITLE.search(title or ""):
-        return -7.0
-    if SDE_UNDER_TITLE.search(title or ""):
+    if over_title.search(title or ""):
+        return over
+    if under_title.search(title or ""):
         return -9.0
     exp_min, exp_max = extract_experience(title, snippet)
     if exp_min is not None or exp_max is not None:
@@ -559,6 +629,49 @@ def sde_band_adjust(title: str, snippet: str) -> float:
             return -9.0
         return -7.0
     return 0.0
+
+
+# Communications targets 4-10 years (the candidate has about 6.5), and a
+# product company with remote or hybrid work. Titles are the fallback when
+# no range is stated.
+COMMS_BAND = (4, 10)
+COMMS_OVER_TITLE = re.compile(
+    r"\b(director|vp|vice president|chief|cco|head of|general manager)\b", re.I
+)
+COMMS_UNDER_TITLE = re.compile(
+    r"\b(fresher|entry[\s-]?level|graduate|intern|trainee|junior|jr\.?)\b", re.I
+)
+# IT services, consulting, outsourcing and staffing firms. The candidate wants
+# to move to a product company, so these rank below the rest.
+COMMS_SERVICES_COMPANY = re.compile(
+    r"\b(tcs|tata consultancy|infosys|wipro|hcl|hcltech|cognizant|accenture|capgemini|"
+    r"tech mahindra|ltimindtree|lti|mindtree|mphasis|hexaware|birlasoft|persistent systems|"
+    r"coforge|zensar|cyient|ust|virtusa|ntt data|dxc|atos|genpact|wns|exl|exlservice|"
+    r"concentrix|teleperformance|firstsource|ibm consulting|deloitte|kpmg|ey|ernst|"
+    r"pwc|pricewaterhouse|grant thornton|bdo|mckinsey|bcg|boston consulting|bain|"
+    r"randstad|adecco|manpower|manpowergroup|teamlease|quess|abc consultants|michael page|"
+    r"kelly services|ciel hr|careernet|xpheno|staffing|placement|recruitment|consultants?)\b",
+    re.I,
+)
+REMOTE_OR_HYBRID = re.compile(r"\b(remote|hybrid|work from home|wfh)\b", re.I)
+COMMS_ADJUST_MIN = -9.0
+COMMS_ADJUST_MAX = 8.0
+
+
+def comms_band_adjust(title: str, snippet: str) -> float:
+    """Bias Communications listings toward the 4-10 year band."""
+    return _band_adjust(COMMS_BAND, COMMS_OVER_TITLE, COMMS_UNDER_TITLE, title, snippet,
+                        over=-4.0)
+
+
+def comms_fit_adjust(company: str, location: str, snippet: str) -> float:
+    """Product companies and remote/hybrid work first (see COMMS_SERVICES_COMPANY)."""
+    value = 0.0
+    if company and COMMS_SERVICES_COMPANY.search(company):
+        value -= 8.0
+    if REMOTE_OR_HYBRID.search(f"{location or ''} {snippet or ''}"):
+        value += 4.0
+    return value
 
 
 # Portal and API listings have no resume match, so score_job approximates one.
@@ -591,7 +704,7 @@ def _skill_hits(role: str, text: str) -> int:
     return sum(1 for skill in ROLE_SKILLS.get(role, []) if _hit(skill, text))
 
 
-def score_job(role: str, title: str, snippet: str) -> float:
+def score_job(role: str, title: str, snippet: str, company: str = "", location: str = "") -> float:
     text = f"{title} {snippet}".lower()
     title_l = (title or "").lower()
     score = SCORE_BASE
@@ -604,6 +717,9 @@ def score_job(role: str, title: str, snippet: str) -> float:
             score -= 10
     elif role == "sde":
         score += sde_band_adjust(title or "", snippet or "")
+    elif role == "comms":
+        score += comms_band_adjust(title or "", snippet or "")
+        score += comms_fit_adjust(company, location, snippet)
     return round(max(0.0, min(score, SCORE_CAP)), 1)
 
 
@@ -617,7 +733,7 @@ def score_parts(role: str, title: str, snippet: str) -> Dict[str, float]:
     signal: how much of the title allowance the listing earned, how much of
     the skill allowance came from practices ("skill") and from named products
     ("tool", the ROLE_TOOLS subset), and, for the two roles with an experience
-    rule, how well its years fit the band. Roles without such a rule publish
+    rule (BA, SDE, Communications), how well its years fit. Roles without such a rule publish
     only the first three. The web estimates the same parts for files that
     predate them (web/lib/rank.ts), so the two must agree."""
     text = f"{title} {snippet}".lower()
@@ -632,6 +748,9 @@ def score_parts(role: str, title: str, snippet: str) -> Dict[str, float]:
     if role == "sde":
         adjust = sde_band_adjust(title or "", snippet or "")
         parts["experience"] = round(100.0 * (adjust - SDE_ADJUST_MIN) / (SDE_ADJUST_MAX - SDE_ADJUST_MIN), 1)
+    elif role == "comms":
+        adjust = comms_band_adjust(title or "", snippet or "")
+        parts["experience"] = round(100.0 * (adjust - COMMS_ADJUST_MIN) / (COMMS_ADJUST_MAX - COMMS_ADJUST_MIN), 1)
     elif role == "ba":
         if BA_ENTRY_TITLE.search(title or ""):
             parts["experience"] = 100.0
@@ -691,7 +810,7 @@ def build_job(
         "apply_url": url.strip(),
         "source": source,
         "posted_date": posted,
-        "score": score_job(role, public_title, snippet),
+        "score": score_job(role, public_title, snippet, company, city),
         "score_parts": score_parts(role, public_title, snippet),
         "experience_min": exp_min,
         "experience_max": exp_max,

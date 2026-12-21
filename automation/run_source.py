@@ -220,15 +220,110 @@ SDE_UNDER_TITLE = re.compile(
     r"\b(fresher|entry[\s-]?level|graduate|intern|trainee|junior)\b"
 )
 
+# ── Communications track ─────────────────────────────────────────────────────
+# Internal, corporate, external and marketing communications at about 6.5
+# years. Kept generic on purpose: this is a public repo, so no name, contact
+# details or employer history.
+
+COMMS_RESUME_PROFILE = {
+    "name": "Communications Professional",
+    "title": "Senior Associate, Marketing Communications",
+    "years_of_experience": 6,
+    "locations": ["Bangalore", "Remote"],
+    "notice_period": "Immediate",
+    "core_skills": [
+        "Internal Communications", "External Communications",
+        "Executive Communications", "Corporate Communications",
+        "Risk Communications", "Change Communications", "Brand Storytelling",
+        "Campaign Ideation", "Content Strategy", "Copyediting", "Video Scripting",
+        "Newsletters", "Town Halls", "Stakeholder Management", "Social Media",
+        "SEO", "B2B Marketing", "B2C Marketing",
+    ],
+    "design_tools": ["Canva", "CMS", "SharePoint", "Viva Engage", "HubSpot", "LinkedIn"],
+    "ai_tools": ["Prompt Engineering", "Generative AI for content"],
+    "frontend_skills": [],
+    "standards": [],
+    "research_methods": [],
+    "domains": ["Professional Services", "SaaS", "Agritech", "Media", "Technology"],
+    "industry_keywords": ["Communications", "Marketing Communications", "Employer Brand"],
+    "portfolio_keywords": [],
+    "target_role_keywords": [
+        "Internal Communications Lead", "Internal Communications Specialist",
+        "Corporate Communications Specialist", "External Communications Specialist",
+        "Marketing and Communications Manager", "Communications Manager",
+        "Employee Communications", "People and Culture Communications",
+    ],
+    "experience_highlights": ["6+ years", "Internal and executive communications", "Brand"],
+}
+
+COMMS_HIGH_WEIGHT_KEYWORDS = [
+    "internal communication", "internal comms", "corporate communication",
+    "external communication", "employee communication", "executive communication",
+    "leadership communication", "change communication", "stakeholder",
+    "storytelling", "brand", "campaign", "newsletter", "town hall",
+    "content strategy", "editorial", "copyedit", "press release",
+    "media relations", "public relations", "employer brand", "employee engagement",
+]
+
+COMMS_MEDIUM_WEIGHT_KEYWORDS = [
+    "social media", "seo", "b2b", "b2c", "canva", "cms", "sharepoint",
+    "intranet", "viva engage", "yammer", "hubspot", "video script", "linkedin",
+    "crisis communication", "risk communication", "messaging", "speechwriting",
+    "prompt engineering", "hybrid", "remote",
+]
+
+COMMS_ROLE_KEYWORDS = {
+    "high": [
+        "internal communications", "internal communication", "internal comms",
+        "corporate communications", "corporate communication",
+        "external communications", "external communication",
+        "employee communications", "executive communications",
+        "marketing communications", "marketing and communications",
+        "marketing & communications", "communications manager",
+        "communications specialist", "communications lead", "communications partner",
+        "marcomm", "public relations", "media relations", "corporate affairs",
+    ],
+    "medium": [
+        "communications", "comms", "employer brand", "employer branding",
+        "employee engagement", "pr manager", "pr specialist", "pr lead",
+    ],
+    "low": ["communication", "brand", "content", "engagement"],
+}
+
+COMMS_TOOLS_PRIMARY = ["canva", "sharepoint", "cms", "viva engage", "yammer", "hubspot"]
+COMMS_TOOLS_SECONDARY = ["linkedin", "wordpress", "adobe", "powerpoint", "staffbase",
+                         "workplace", "slack", "mailchimp", "google analytics"]
+
+# 4-10 years, centred on the candidate's 6.5.
+COMMS_EXPERIENCE_BAND = (4, 10)
+COMMS_IN_BAND_TITLE = re.compile(
+    r"\b(senior|sr\.?|lead|manager|specialist|deputy manager|assistant manager)\b"
+)
+COMMS_OVER_TITLE = re.compile(r"\b(director|vp|vice president|chief|cco|head of)\b")
+COMMS_UNDER_TITLE = re.compile(
+    r"\b(fresher|entry[\s-]?level|graduate|intern|trainee|junior)\b"
+)
+
 # ── Registries, so the patch functions below stay role-agnostic ──────────────
-ROLE_RESUME_PROFILES = {"ba": BA_RESUME_PROFILE, "sde": SDE_RESUME_PROFILE}
-ROLE_HIGH_WEIGHT = {"ba": BA_HIGH_WEIGHT_KEYWORDS, "sde": SDE_HIGH_WEIGHT_KEYWORDS}
-ROLE_MEDIUM_WEIGHT = {"ba": BA_MEDIUM_WEIGHT_KEYWORDS, "sde": SDE_MEDIUM_WEIGHT_KEYWORDS}
-ROLE_KEYWORD_TABLES = {"ba": BA_ROLE_KEYWORDS, "sde": SDE_ROLE_KEYWORDS}
+ROLE_RESUME_PROFILES = {
+    "ba": BA_RESUME_PROFILE, "sde": SDE_RESUME_PROFILE, "comms": COMMS_RESUME_PROFILE,
+}
+ROLE_HIGH_WEIGHT = {
+    "ba": BA_HIGH_WEIGHT_KEYWORDS, "sde": SDE_HIGH_WEIGHT_KEYWORDS,
+    "comms": COMMS_HIGH_WEIGHT_KEYWORDS,
+}
+ROLE_MEDIUM_WEIGHT = {
+    "ba": BA_MEDIUM_WEIGHT_KEYWORDS, "sde": SDE_MEDIUM_WEIGHT_KEYWORDS,
+    "comms": COMMS_MEDIUM_WEIGHT_KEYWORDS,
+}
+ROLE_KEYWORD_TABLES = {
+    "ba": BA_ROLE_KEYWORDS, "sde": SDE_ROLE_KEYWORDS, "comms": COMMS_ROLE_KEYWORDS,
+}
 # Titles the shared company-pages scraper should keep for each patched role.
 ROLE_COMPANY_TITLE_KEYWORDS = {
     "ba": list(BA_ROLE_KEYWORDS["high"]),
     "sde": list(SDE_ROLE_KEYWORDS["high"]) + ["engineer", "developer"],
+    "comms": list(COMMS_ROLE_KEYWORDS["high"]) + ["communications", "comms"],
 }
 
 
@@ -278,6 +373,8 @@ def _patch_scoring(scoring_engine, config, role: str = "") -> None:
         _patch_ba_scoring(scoring_engine)
     elif role == "sde":
         _patch_sde_scoring(scoring_engine)
+    elif role == "comms":
+        _patch_comms_scoring(scoring_engine)
 
 
 def _patch_ba_scoring(scoring_engine) -> None:
@@ -425,6 +522,71 @@ def _patch_sde_scoring(scoring_engine) -> None:
 
 
 PLAYWRIGHT_CITIES = ["Hyderabad", "Bangalore", "Pune"]
+
+
+def _patch_comms_scoring(scoring_engine) -> None:
+    """Replace the vendor's design-only scoring with Communications scoring.
+
+    Same shape as _patch_sde_scoring: role match from COMMS_ROLE_KEYWORDS, tool
+    match from the comms tool lists, experience against the 4-10 year band.
+    """
+    scoring_engine.RESUME_PROFILE = dict(COMMS_RESUME_PROFILE)
+    scoring_engine.HIGH_WEIGHT_KEYWORDS = list(COMMS_HIGH_WEIGHT_KEYWORDS)
+    scoring_engine.MEDIUM_WEIGHT_KEYWORDS = list(COMMS_MEDIUM_WEIGHT_KEYWORDS)
+    scoring_engine.ROLE_KEYWORDS = {k: list(v) for k, v in COMMS_ROLE_KEYWORDS.items()}
+
+    def score_role(self, title: str, description: str = "") -> float:
+        title_norm = self._normalize(title)
+        desc_norm = self._normalize(description or "")
+        score = 0.0
+        for strength, value in (("high", 95.0), ("medium", 75.0), ("low", 55.0)):
+            if any(word in title_norm for word in COMMS_ROLE_KEYWORDS[strength]):
+                score = value
+                break
+        if score > 0 and desc_norm and any(
+                word in desc_norm for word in COMMS_ROLE_KEYWORDS["high"]):
+            score = min(100.0, score + 5.0)
+        return min(100.0, score)
+
+    def score_tools(self, description: str) -> float:
+        if not description:
+            return 50.0
+        desc = self._normalize(description)
+        primary = sum(1 for tool in COMMS_TOOLS_PRIMARY if tool in desc)
+        secondary = sum(1 for tool in COMMS_TOOLS_SECONDARY if tool in desc)
+        return min(100.0, max(40.0, primary * 15 + secondary * 5))
+
+    def score_experience(self, title: str, description: str) -> float:
+        band_lo, band_hi = COMMS_EXPERIENCE_BAND
+        combined = self._normalize(f"{title} {description[:300]}")
+        low = high = None
+        match = re.search(r"(\d+)\s*-\s*(\d+)\s*years?", combined)
+        if match:
+            low, high = sorted((int(match.group(1)), int(match.group(2))))
+        if low is None:
+            match = re.search(r"(\d+)\+?\s*years?\s+(?:of\s+)?experience", combined)
+            if match:
+                low = high = int(match.group(1))
+        if low is None:
+            if COMMS_OVER_TITLE.search(combined):
+                return 55.0
+            if COMMS_UNDER_TITLE.search(combined):
+                return 30.0
+            if COMMS_IN_BAND_TITLE.search(combined):
+                return 92.0
+            return 75.0
+        overlap = min(high, band_hi) - max(low, band_lo) + 1
+        if low >= band_lo and high <= band_hi:
+            return 100.0
+        if overlap >= 3:
+            return 95.0
+        if overlap >= 1:
+            return 85.0
+        return 30.0 if high < band_lo else 50.0
+
+    scoring_engine.ScoringEngine._score_role_match = score_role
+    scoring_engine.ScoringEngine._score_tool_match = score_tools
+    scoring_engine.ScoringEngine._score_experience_match = score_experience
 
 
 def _slug(value: str) -> str:

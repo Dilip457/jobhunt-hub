@@ -10,6 +10,8 @@ import { experienceBandPriority, experiencePriority } from "./utils";
  */
 const MAX_TITLE_HITS = 2;
 const MAX_SKILL_HITS = 6;
+/** api_sources.COMMS_BAND. */
+const COMMS_BAND: [number, number] = [4, 10];
 
 const TITLE_TOKENS: Record<RoleSlug, string[]> = {
   genai: ["ai", "ml", "machine learning", "generative", "genai", "llm", "nlp",
@@ -24,6 +26,11 @@ const TITLE_TOKENS: Record<RoleSlug, string[]> = {
     "sde", "backend", "back end", "full stack", "fullstack", ".net",
     "dotnet", "asp.net", "api developer", "application developer",
     "platform engineer", "developer", "engineer", "programmer"],
+  comms: ["internal communication", "corporate communication",
+    "external communication", "marketing communication",
+    "employee communication", "communication", "comms", "marcomm",
+    "public relations", "media relations", "corporate affairs",
+    "employer brand", "employee engagement"],
 };
 
 const SKILLS: Record<RoleSlug, string[]> = {
@@ -48,6 +55,16 @@ const SKILLS: Record<RoleSlug, string[]> = {
     "microservice", "docker", "kubernetes", "ci/cd", "github actions",
     "git", "flask", "entity framework", "mongodb", "redis",
     "unit test", "system design", "data structure", "algorithm"],
+  comms: ["internal communication", "internal comms", "employee communication",
+    "executive communication", "leadership communication",
+    "change communication", "crisis communication", "risk communication",
+    "corporate communication", "external communication", "stakeholder",
+    "storytelling", "brand", "campaign", "newsletter", "town hall",
+    "content strategy", "editorial", "copyedit", "copywriting",
+    "press release", "media relations", "public relations", "social media",
+    "employer brand", "employee engagement", "intranet", "video script",
+    "seo", "b2b", "b2c", "canva", "cms", "sharepoint", "viva engage",
+    "yammer", "hubspot", "linkedin", "prompt engineering"],
 };
 
 const TOOLS: Record<RoleSlug, string[]> = {
@@ -60,6 +77,7 @@ const TOOLS: Record<RoleSlug, string[]> = {
   sde: ["c#", ".net", "dotnet", "asp.net", "python", "react", "javascript", "typescript",
     "java", "azure", "sql", "docker", "kubernetes", "github actions", "git", "flask",
     "entity framework", "mongodb", "redis"],
+  comms: ["canva", "cms", "sharepoint", "viva engage", "yammer", "hubspot", "linkedin"],
 };
 
 function escape(token: string): string {
@@ -99,6 +117,7 @@ export function estimateParts(job: Job, role: RoleSlug): ScoreParts {
     tool: part(count(tools, text), tools.length),
   };
   if (role === "sde") parts.experience = [100, 60, 25, 0][experienceBandPriority(job)];
+  if (role === "comms") parts.experience = [100, 60, 25, 0][experienceBandPriority(job, COMMS_BAND)];
   if (role === "ba") parts.experience = [100, 75, 50, 0][experiencePriority(job)];
   return parts;
 }

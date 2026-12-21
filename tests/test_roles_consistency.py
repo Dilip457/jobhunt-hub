@@ -60,5 +60,5 @@ def test_web_paused_defaults_match_the_profiles():
 
 def test_tracks_workflow_input_matches_matrix_roles():
     workflow = read(".github", "workflows", "tracks.yml")
-    assert "(genai,data,uiux,ba,sde)" in workflow.replace(" ", "")
-    assert ",".join(ROLES) == "genai,data,uiux,ba,sde"
+    assert f"({','.join(ROLES)})" in workflow.replace(" ", "")
+    assert ",".join(ROLES) == "genai,data,uiux,ba,sde,comms"

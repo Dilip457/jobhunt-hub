@@ -43,7 +43,7 @@ describe("paused role tracks", () => {
   it("lists the live roles in order", () => {
     assert.deepEqual(
       activeRoles(["uiux", "sde"]).map((role) => role.slug),
-      ["genai", "data", "ba"],
+      ["genai", "data", "ba", "comms"],
     );
     assert.equal(activeRoles([]).length, ROLES.length);
     assert.ok(samePaused(["sde", "uiux"], ["uiux", "sde"]));

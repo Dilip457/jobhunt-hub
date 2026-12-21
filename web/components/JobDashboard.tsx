@@ -592,7 +592,8 @@ export default function JobDashboard({ role }: Props) {
             <h1>{roleMeta.fullLabel}</h1>
             <p className="hero-lede">
               {roleMeta.blurb} Curated from Naukri, Foundit, Indeed, Shine, LinkedIn, Wellfound,
-              IIBA and more, with deduplicated links and a transparent match signal.
+              {role === "comms" ? " Cutshort" : " IIBA"} and more, with deduplicated links and a
+              transparent match signal.
             </p>
             {data ? <StatsBar data={data} status={status} /> : null}
             <div className="hero-actions">

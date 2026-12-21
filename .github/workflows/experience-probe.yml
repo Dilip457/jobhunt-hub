@@ -18,6 +18,7 @@ on:
           - uiux
           - ba
           - sde
+          - comms
       limit:
         description: "Jobs per source"
         required: false

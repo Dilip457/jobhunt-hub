@@ -1,0 +1,47 @@
+{
+  "role": "comms",
+  "label": "Communications",
+  "repo": "Dilip457/UI-UX-Job_Hunt",
+  "db": "jobs.db",
+  "sources": [
+    "company_pages",
+    "linkedin",
+    "naukri",
+    "indeed",
+    "foundit",
+    "shine",
+    "timesjobs",
+    "wellfound",
+    "glassdoor"
+  ],
+  "playwright": false,
+  "keywords": [
+    "Internal Communications",
+    "Corporate Communications",
+    "External Communications",
+    "Marketing Communications",
+    "Internal Communications Lead",
+    "Communications Specialist",
+    "Employee Communications",
+    "Communications Manager"
+  ],
+  "skill_keywords": [
+    "Internal Communications Specialist",
+    "Corporate Communications Specialist",
+    "External Communications Specialist",
+    "Marketing and Communications Manager",
+    "People and Culture Communications",
+    "Executive Communications",
+    "Employer Branding",
+    "Public Relations"
+  ],
+  "cities": [
+    "Bangalore",
+    "Remote",
+    "Hyderabad",
+    "Mumbai"
+  ],
+  "min_score": 18,
+  "max_days": 21,
+  "limit": 1000
+}

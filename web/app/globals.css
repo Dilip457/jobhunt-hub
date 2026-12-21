@@ -4090,6 +4090,10 @@ a.ticker-item:focus-visible {
 
 /* Fewer live tracks than columns: fill the row instead of leaving a gap. */
 @media (min-width: 1181px) {
+  .intro-roles-cinematic .destination-grid[data-count="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .intro-roles-cinematic .destination-grid[data-count="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

@@ -42,20 +42,22 @@ const MAX_TURN_VELOCITY = 2.4;
 const GROUND_Y = 0.014;
 const DAIS_TOP = 0.04;
 
-// Five destinations now, so the arc is re-spaced evenly about the centre. The
-// outer gates sit a little nearer than the middle ones, which keeps the row
-// reading as an arc rather than a flat wall.
+// Six destinations, spaced evenly about the centre on the same arc
+// (layoutGates' formula with 2.2 spacing). The outer gates sit a little nearer
+// than the middle ones, which keeps the row reading as an arc rather than a
+// flat wall.
 const GATE_POSITIONS: Record<RoleSlug, THREE.Vector3> = {
   genai: new THREE.Vector3(-5.5, 0, -9.15),
-  data: new THREE.Vector3(-2.75, 0, -9.6),
-  uiux: new THREE.Vector3(0, 0, -9.75),
-  ba: new THREE.Vector3(2.75, 0, -9.6),
-  sde: new THREE.Vector3(5.5, 0, -9.15),
+  data: new THREE.Vector3(-3.3, 0, -9.534),
+  uiux: new THREE.Vector3(-1.1, 0, -9.726),
+  ba: new THREE.Vector3(1.1, 0, -9.726),
+  sde: new THREE.Vector3(3.3, 0, -9.534),
+  comms: new THREE.Vector3(5.5, 0, -9.15),
 };
 
 // Gates the owner has paused (lib/useTracks.ts) are hidden and the rest close
 // up around the centre on the same arc and spacing, so three live tracks read
-// as a deliberate row rather than five with gaps.
+// as a deliberate row rather than six with gaps.
 const GATE_SPACING = 2.75;
 const GATE_ARC_DEPTH = 0.6;
 const GATE_ARC_HALF_WIDTH = 5.5;
@@ -66,7 +68,7 @@ function layoutGates(active: readonly RoleSlug[]): Record<RoleSlug, THREE.Vector
     (Object.keys(GATE_POSITIONS) as RoleSlug[]).map((role) => [role, GATE_POSITIONS[role].clone()]),
   ) as Record<RoleSlug, THREE.Vector3>;
   const live = (Object.keys(GATE_POSITIONS) as RoleSlug[]).filter((role) => active.includes(role));
-  // All five live: keep the hand-placed arc exactly as it was.
+  // All six live: keep the hand-placed arc exactly as it was.
   if (live.length === 0 || live.length === Object.keys(GATE_POSITIONS).length) return positions;
   live.forEach((role, index) => {
     const x = (index - (live.length - 1) / 2) * GATE_SPACING;
@@ -82,6 +84,7 @@ const GATE_COLORS: Record<RoleSlug, number> = {
   uiux: 0xffffff,
   ba: 0x8b5cf6,
   sde: 0x22c55e,
+  comms: 0xd4a72c,
 };
 
 function clamp(value: number, min = 0, max = 1): number {

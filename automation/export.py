@@ -394,14 +394,53 @@ def sde_band_score(
     score-descending sort surfaces 3-8 year roles before fresher and very
     senior ones.
     """
-    band_lo, band_hi = SDE_BAND
+    return _band_score(SDE_BAND, SDE_OVER_TITLE, SDE_UNDER_TITLE, SDE_IN_BAND_TITLE,
+                       title, score, exp_min, exp_max)
+
+
+# Communications targets 4-10 years: Senior / Lead / Manager / Specialist
+# titles sit in the band; Director, VP and Head-of roles are a stretch.
+COMMS_BAND = (4, 10)
+COMMS_IN_BAND_TITLE = re.compile(
+    r"\b(senior|sr\.?|lead|manager|specialist|deputy manager|assistant manager)\b", re.I
+)
+COMMS_OVER_TITLE = re.compile(
+    r"\b(director|vp|vice president|chief|cco|head of|general manager)\b", re.I
+)
+COMMS_UNDER_TITLE = re.compile(
+    r"\b(fresher|entry[\s-]?level|graduate|intern|trainee|junior|jr\.?)\b", re.I
+)
+
+
+def comms_score(
+    title: str,
+    score: float,
+    exp_min: Optional[int] = None,
+    exp_max: Optional[int] = None,
+    company: str = "",
+    location: str = "",
+    description: str = "",
+) -> float:
+    """Nudge a Communications listing by the 4-10 year band, then by company
+    type and work mode (api_sources.comms_fit_adjust)."""
+    from api_sources import comms_fit_adjust  # api_sources imports this module
+
+    value = _band_score(COMMS_BAND, COMMS_OVER_TITLE, COMMS_UNDER_TITLE, COMMS_IN_BAND_TITLE,
+                        title, score, exp_min, exp_max, over=-5)
+    value += comms_fit_adjust(company, location, description)
+    return max(0.0, min(value, 100.0))
+
+
+def _band_score(band, over_title, under_title, in_band_title, title: str, score: float,
+                exp_min: Optional[int], exp_max: Optional[int], over: float = -10) -> float:
+    band_lo, band_hi = band
     value = float(score or 0)
 
     # Title overrides first: "Principal" extracts (8, None) from the title
     # fallback and would otherwise be treated as squarely in-band.
-    if SDE_OVER_TITLE.search(title or ""):
-        return max(0.0, min(value - 10, 100.0))
-    if SDE_UNDER_TITLE.search(title or ""):
+    if over_title.search(title or ""):
+        return max(0.0, min(value + over, 100.0))
+    if under_title.search(title or ""):
         return max(0.0, min(value - 12, 100.0))
 
     if exp_min is not None or exp_max is not None:
@@ -421,7 +460,7 @@ def sde_band_score(
             value -= 10
         return max(0.0, min(value, 100.0))
 
-    if SDE_IN_BAND_TITLE.search(title or ""):
+    if in_band_title.search(title or ""):
         value += 5
     return max(0.0, min(value, 100.0))
 
@@ -432,6 +471,9 @@ def priority_score(
     score: float,
     exp_min: Optional[int] = None,
     exp_max: Optional[int] = None,
+    company: str = "",
+    location: str = "",
+    description: str = "",
 ) -> float:
     if role == "ba":
         value = float(score or 0)
@@ -442,6 +484,9 @@ def priority_score(
         return round(max(0.0, min(value, 100.0)), 1)
     if role == "sde":
         return round(sde_band_score(title, float(score or 0), exp_min, exp_max), 1)
+    if role == "comms":
+        return round(comms_score(title, float(score or 0), exp_min, exp_max,
+                                 company, location, description), 1)
     return score
 
 
@@ -936,7 +981,8 @@ def export(db_path: str, role: str, min_score: float, limit: int, max_days: int 
             "source": source,
             "posted_date": posted or None,
             "score": priority_score(
-                role, row["title"], float(row["match_score"] or 0), exp_min, exp_max
+                role, row["title"], float(row["match_score"] or 0), exp_min, exp_max,
+                row["company"] or "", city, row["description"] or "",
             ),
             "score_parts": {
                 "role": round(float(row["role_match"] or 0), 1),
