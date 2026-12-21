@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { GREETING_NAME, pickGreeting, type SeenGreeting } from "@/lib/greetings";
+import { INSTAHYRE_SEARCH, portalLineup } from "@/lib/portals";
 import type { Job, RoleData } from "@/lib/types";
 import { formatNumber, uniqueCompanies } from "@/lib/utils";
 
@@ -729,6 +730,7 @@ export default function RcbStadium({ data, jobs, best, updatedAt, floodlights, s
     counts.fresh ? `${counts.fresh} new ${counts.fresh === 1 ? "role" : "roles"} this scrape` : "Fresh scrape every morning",
     best ? `Top match: ${best.title} at ${best.company}` : "",
     "Ee Sala Cup Namde",
+    "3peat Namde",
   ].filter(Boolean);
 
   return (
@@ -737,7 +739,11 @@ export default function RcbStadium({ data, jobs, best, updatedAt, floodlights, s
         <div className="rcb-board">
           <div className="rcb-board-head">
             <span>Today&apos;s innings · Communications</span>
-            <span className="rcb-chant">Ee Sala Cup Namde!</span>
+            <span className="rcb-chants">
+              <span className="rcb-chant">Ee Sala Cup Namde!</span>
+              <i aria-hidden>★</i>
+              <span className="rcb-chant is-gold">3peat Namde!</span>
+            </span>
           </div>
           <div className={`rcb-ticker${flash ? " is-flash" : ""}`} aria-hidden>
             <div className="rcb-ticker-track">
@@ -825,7 +831,7 @@ export default function RcbStadium({ data, jobs, best, updatedAt, floodlights, s
             </Link>
           </div>
           <p className="rcb-chant-line">
-            From the stands: <b>Ee Sala Cup Namde</b> · Ee Sala Offer Namde
+            From the stands: <b>Ee Sala Cup Namde</b> · <b>3peat Namde</b> · Ee Sala Offer Namde
           </p>
         </div>
         <div className="rcb-venue">
@@ -835,5 +841,64 @@ export default function RcbStadium({ data, jobs, best, updatedAt, floodlights, s
         </div>
       </section>
     </div>
+  );
+}
+
+const PORTAL_SHORT: Record<string, string> = { "Company Career Pages": "Career pages" };
+
+/** The batting order: one chip per portal with today's count; a chip filters the cards. */
+export function RcbPortals({
+  jobs,
+  active,
+  onPick,
+}: {
+  jobs: Job[];
+  active: string;
+  onPick: (source: string) => void;
+}) {
+  const portals = useMemo(() => portalLineup(jobs), [jobs]);
+  const batted = portals.filter((portal) => portal.count > 0).length;
+
+  return (
+    <section className="rcb-portals" aria-label="Job portals">
+      <div className="rcb-portals-head">
+        <span>Batting order · portals</span>
+        <small>
+          {batted} of {portals.length + 1} at the crease today
+        </small>
+      </div>
+      <ul>
+        {portals.map(({ name, count }) => {
+          const on = active === name;
+          return (
+            <li key={name}>
+              <button
+                type="button"
+                className={`rcb-portal${on ? " is-on" : ""}${count ? "" : " is-empty"}`}
+                aria-pressed={on}
+                disabled={!count}
+                title={count ? `Show only ${name} jobs` : `No ${name} jobs in this scrape`}
+                onClick={() => onPick(on ? "all" : name)}
+              >
+                <span>{PORTAL_SHORT[name] ?? name}</span>
+                <b>{count ? formatNumber(count) : "yet to bat"}</b>
+              </button>
+            </li>
+          );
+        })}
+        <li>
+          <a
+            className="rcb-portal is-link"
+            href={INSTAHYRE_SEARCH}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Instahyre shows jobs only to signed-in candidates, so search it directly"
+          >
+            <span>Instahyre</span>
+            <b>search ↗</b>
+          </a>
+        </li>
+      </ul>
+    </section>
   );
 }

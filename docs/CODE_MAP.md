@@ -152,7 +152,7 @@ jobhunt-hub/
 │  │  ├─ JobCard.tsx              # one job card: company wordmark in its own colour; role light, then it turns over to its back; click to turn
 │  │  ├─ UpdatesTicker.tsx        # strip below the header, scrolls away: new since the last scrape
 │  │  ├─ HeroGate.tsx             # the destination gate beside the title, in CSS
-│  │  ├─ RcbStadium.tsx           # comms only: LED scoreboard + Chinnaswamy canvas, floodlights switch, greeting, six
+│  │  ├─ RcbStadium.tsx           # comms only: LED scoreboard + Chinnaswamy canvas, floodlights switch, greeting, six, portal strip
 │  │  ├─ BestMatch.tsx            # the role's top job as a solid tile
 │  │  ├─ MatchSignal.tsx          # radar of the top job's score parts + match bands
 │  │  ├─ StatsBar.tsx             # job/company/source/updated figures, set as type
@@ -183,6 +183,7 @@ jobhunt-hub/
 │  │  ├─ rank.ts                  # role order, top match, score axes, match bands
 │  │  ├─ estimate.ts              # browser copy of the scraper's score parts
 │  │  ├─ greetings.ts             # comms: Aditya's greeting per scrape (hash of generated_at)
+│  │  ├─ portals.ts               # comms: portal batting order, counts per portal, Instahyre search link
 │  │  └─ utils.ts                 # score tiers, dates, filters, labels, company colour (companyHue), safe links (safeHttpUrl, jobHref)
 │  ├─ tests/                      # node:test suites: rank, companyHue, filters, greetings, refresh, refreshLockout, renderQuality, security, shortcuts, sound, tracks
 │  ├─ data/                       # committed seed JSON
@@ -243,7 +244,8 @@ jobhunt-hub/
 | Dashboard controller | `web/components/JobDashboard.tsx` | `JobDashboard`, `PAGE_SIZE`, `triggerRefresh`, `switchRole`, `resetFilters`, `filtered`, `shownJobs` | Route data, filters, URL sync, pagination, role switch, refresh state |
 | Filters UI | `web/components/Filters.tsx` | `Filters` | Search, city, experience, source, match floor, posted range, sort, score visibility, reset |
 | Job card | `web/components/JobCard.tsx` | `JobCard`, `FLIP_MS` | Front: company wordmark in its own colour (`companyHue`) with a corner bloom, score in white with tier word and a New chip under it, title, city · experience, snippet, source · date, Apply (outlined, fills with the company colour on hover). Back: the listing's words, the score's parts as bars (`matchAxes()`), company · city, Apply. Lights in the role colour where the pointer lands and turns over after 1.2 s (hover-capable pointers, motion not reduced); a click, tap, Enter or Space anywhere but Apply turns it over or back |
-| Comms fan theme | `web/components/RcbStadium.tsx` | `RcbStadium`, `useFloodlights`, `drawScene`, `buildScene` | `/jobs/comms` hero: LED scoreboard (greeting ticker, open jobs, companies, remote/hybrid, last scrape IST) over a canvas M. Chinnaswamy Stadium; floodlights switch (towers power up in turn / moonlit night, covers, fireflies), venue caption, six into the greeting on a new scrape. Styles: `.theme-rcb` / `.rcb-*` in `globals.css` |
+| Comms fan theme | `web/components/RcbStadium.tsx` | `RcbStadium`, `useFloodlights`, `drawScene`, `buildScene`, `RcbPortals` | `/jobs/comms` hero: LED scoreboard (chants "Ee Sala Cup Namde!" and "3peat Namde!", greeting ticker, open jobs, companies, remote/hybrid, last scrape IST) over a canvas M. Chinnaswamy Stadium; floodlights switch (towers power up in turn / moonlit night, covers, fireflies), venue caption, six into the greeting on a new scrape; `RcbPortals` batting-order strip above the filters (a chip per portal with its count, filters the cards; Instahyre links to its search). Styles: `.theme-rcb` / `.rcb-*` in `globals.css` |
+| Comms portals | `web/lib/portals.ts` | `RCB_PORTALS`, `portalLineup`, `INSTAHYRE_SEARCH` | Every comms portal in batting order with its job count (zeros kept so a missing portal shows), other sources appended; Instahyre is a search link, not scraped |
 | Comms greeting | `web/lib/greetings.ts` | `GREETINGS`, `pickGreeting`, `greetingIndex` | 20 lines for Aditya; FNV-1a of `generated_at` picks one per scrape; never repeats the last line this browser saw |
 | Updates ticker | `web/components/UpdatesTicker.tsx` | `UpdatesTicker`, `SHOWN` | Strip just below the sticky header, outside it, so it scrolls away with the page: updated-when, job and company counts, top match, then the new-since-last-scrape jobs; pauses on hover, static when motion is reduced |
 | Hero gate | `web/components/HeroGate.tsx` | `HeroGate` | The role's gate beside the title, CSS only |

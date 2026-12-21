@@ -36,7 +36,7 @@ import HeroGate from "./HeroGate";
 import JobCard from "./JobCard";
 import MatchSignal from "./MatchSignal";
 import Pagination from "./Pagination";
-import RcbStadium, { useFloodlights } from "./RcbStadium";
+import RcbStadium, { RcbPortals, useFloodlights } from "./RcbStadium";
 import RefreshPanel from "./RefreshPanel";
 import RoleSwitcher from "./RoleSwitcher";
 import SoundToggle from "./SoundToggle";
@@ -642,6 +642,17 @@ export default function JobDashboard({ role }: Props) {
             <BestMatch job={best} accent={roleMeta.accent} />
             <MatchSignal job={best} jobs={jobs} role={role} accent={roleMeta.accent} />
           </section>
+        ) : null}
+
+        {rcb && data ? (
+          <RcbPortals
+            jobs={jobs}
+            active={source}
+            onPick={(next) => {
+              setSource(next);
+              resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
         ) : null}
 
         <div id="jobs" ref={resultsRef} className="dashboard-jobs-anchor" />
