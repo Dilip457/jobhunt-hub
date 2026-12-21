@@ -142,11 +142,32 @@ def remote_head(repo_dir: str, branch: str) -> str:
     return found.stdout.strip() if found.returncode == 0 else ""
 
 
-def set_paused(repo_dir: str, branch: str, paused: Tuple[str, ...], attempts: int = 5) -> bool:
-    """Write tracks.json onto <branch>, retrying when a publish moves it meanwhile."""
+def paused_at(repo_dir: str, commit: str) -> Tuple[str, ...]:
+    """The paused roles saved in <commit>; the defaults when it has no tracks.json."""
+    if not commit:
+        return parse_paused(None)
+    shown = git(["show", f"{commit}:{TRACKS_FILE}"], repo_dir, check=False)
+    return parse_paused(shown.stdout if shown.returncode == 0 else None)
+
+
+def resumed_roles(before: Iterable[str], after: Iterable[str]) -> Tuple[str, ...]:
+    """Roles paused before and live now, in role order."""
+    live_now = set(before) - set(after)
+    return tuple(role for role in ROLES if role in live_now)
+
+
+def set_paused(
+    repo_dir: str, branch: str, paused: Tuple[str, ...], attempts: int = 5
+) -> Optional[Tuple[str, ...]]:
+    """Write tracks.json onto <branch>, retrying when a publish moves it meanwhile.
+
+    Returns the roles this switched back on (so the workflow can scrape them
+    the same day), or None when the push kept failing.
+    """
     document = tracks_document(paused)
     for attempt in range(1, attempts + 1):
         head = remote_head(repo_dir, branch)
+        before = paused_at(repo_dir, head)
         commit = write_tracks_commit(repo_dir, head, document)
         push = git(
             ["push", f"--force-with-lease={branch}:{head}", "origin", f"{commit}:refs/heads/{branch}"],
@@ -154,10 +175,12 @@ def set_paused(repo_dir: str, branch: str, paused: Tuple[str, ...], attempts: in
             check=False,
         )
         if push.returncode == 0:
+            resumed = resumed_roles(before, paused)
             print(f"[tracks] paused: {', '.join(paused) or 'none'} (saved to '{branch}')")
-            return True
+            print(f"[tracks] switched back on: {', '.join(resumed) or 'none'}")
+            return resumed
         print(f"[tracks] push rejected ({attempt}/{attempts}): {push.stderr.strip()[:300]}")
-    return False
+    return None
 
 
 def main() -> int:
@@ -172,6 +195,11 @@ def main() -> int:
     setter.add_argument("--branch", default="data")
     setter.add_argument("--repo-dir", default=".")
     setter.add_argument("--attempts", type=int, default=5)
+    setter.add_argument(
+        "--resumed-file",
+        default=None,
+        help="Write the roles this switched back on here, one per line (tracks.yml scrapes them)",
+    )
 
     args = parser.parse_args()
     if args.command == "show":
@@ -185,7 +213,13 @@ def main() -> int:
         return 2
     git(["config", "user.name", "jobhunt-bot"], args.repo_dir, check=False)
     git(["config", "user.email", "jobhunt-bot@users.noreply.github.com"], args.repo_dir, check=False)
-    return 0 if set_paused(os.path.abspath(args.repo_dir), args.branch, paused, args.attempts) else 1
+    resumed = set_paused(os.path.abspath(args.repo_dir), args.branch, paused, args.attempts)
+    if resumed is None:
+        return 1
+    if args.resumed_file:
+        with open(args.resumed_file, "w", encoding="utf-8") as handle:
+            handle.write("".join(f"{role}\n" for role in resumed))
+    return 0
 
 
 if __name__ == "__main__":

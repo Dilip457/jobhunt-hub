@@ -3,8 +3,9 @@ run-name: Role tracks
 
 # The owner's hidden switch on the site (Alt+Shift+T) dispatches this to pause
 # or resume role tracks. It writes tracks.json on the data branch; scrape.yml
-# gives paused roles no runner and the site hides their gates. Can also be run
-# by hand from the Actions tab.
+# gives paused roles no runner and the site hides their gates. A track switched
+# back on is scraped straight away, not only from the next 03:00 run. Can also
+# be run by hand from the Actions tab.
 on:
   workflow_dispatch:
     inputs:
@@ -27,9 +28,12 @@ jobs:
   save:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Pushes the data branch through the token checkout persists (like publish).
+    # contents: pushes the data branch through the token checkout persists
+    # (like publish). actions: starts scrape.yml for a track switched back on
+    # (GITHUB_TOKEN may start workflow_dispatch runs, unlike most events).
     permissions:
       contents: write
+      actions: write
     steps:
       - name: Checkout portal
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -42,4 +46,18 @@ jobs:
             echo "::error title=Bad input::paused must be 'none' or role slugs separated by commas"
             exit 2
           fi
-          python automation/tracks.py set --paused "$PAUSED" --branch data --attempts 5
+          python automation/tracks.py set --paused "$PAUSED" --branch data --attempts 5 \
+            --resumed-file resumed.txt
+
+      - name: Scrape the tracks switched back on
+        # tracks.py lists only known role slugs here, one per line. Each gets
+        # its own "Scrape <role>" run now; tracks.json is already saved, so
+        # that run's matrix includes the role.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while read -r role; do
+            [[ "$role" =~ ^[a-z]+$ ]] || continue
+            echo "Starting today's scrape for $role"
+            gh workflow run scrape.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f role="$role"
+          done < resumed.txt

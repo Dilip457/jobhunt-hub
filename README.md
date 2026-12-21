@@ -446,18 +446,18 @@ repeated use.
 
 ## Pause or resume a role track
 
-A **paused** track costs nothing: the daily workflow gives it no runner, and the site hides its 3D gate, its card on the home page and its tab on the dashboards (the remaining gates close up around the centre). Old links to `/jobs/<role>` go back to the home page. Its last published jobs stay on the `data` branch, so turning it back on brings the dashboard back straight away; the next daily run refreshes it.
+A **paused** track costs nothing: the daily workflow gives it no runner, and the site hides its 3D gate, its card on the home page and its tab on the dashboards (the remaining gates close up around the centre). Old links to `/jobs/<role>` go back to the home page. Its last published jobs stay on the `data` branch, so turning it back on brings the dashboard back straight away, and **its scrape starts that same moment** (fresh jobs in about 15–25 minutes), then it runs daily again.
 
 **UI/UX and SDE are paused by default** (`"paused": true` in `profiles/uiux.json` and `profiles/sde.json`, mirrored by `pausedByDefault` in `web/lib/roles.ts`). Those defaults apply only until the switch is first saved.
 
 The switch is the owner's only, and nothing on the page shows it:
 
-1. Open the site. Press **`Alt` + `Shift` + `T`** — or, on a phone, tap the **JOBHUNT logo** on the home page (or the **Live** label on a jobs page) **5 times quickly**.
+1. Open the site. Press **`Alt` + `Shift` + `T`** — or, on a phone, tap the **JOBHUNT logo** on the home page (or the **Live** label on a jobs page) **5 times quickly**. The shortcut matches the physical key, so it works with any keyboard language active (Alt+Shift also switches the Windows input language), and with the cursor in the search box. After a deploy, reload an already open tab (Ctrl+Shift+R) so it runs the new code.
 2. Flip the tracks on or off, enter the refresh password (the same `REFRESH_TOKEN` as refresh; a remembered one is filled in) and press **Save**.
-3. Your browser shows the change at once. `POST /api/tracks` (same origin check, password and lockout as refresh) dispatches `.github/workflows/tracks.yml`, which writes `tracks.json` on the `data` branch in about a minute; everyone else sees it after that.
+3. Your browser shows the change at once. `POST /api/tracks` (same origin check, password and lockout as refresh) dispatches `.github/workflows/tracks.yml`, which writes `tracks.json` on the `data` branch in about a minute; everyone else sees it after that. For every track you switched back on, `tracks.yml` then starts a **Scrape &lt;role&gt;** run straight away.
 4. From the next scrape on, `automation/matrix.py` reads `tracks.json` and skips paused roles — for the 03:00 IST run, a manual "all" run and a run that names a paused role. Refresh (`Alt+Shift+R`) for a paused role answers `409`.
 
-No new token permission is needed: dispatching `tracks.yml` uses the same **Actions: write** as refresh, and the workflow's own `GITHUB_TOKEN` writes the file. Without the site, run **Actions → Role tracks → Run workflow** with `paused` = `uiux,sde`, or `none` to turn every track on.
+No new token permission is needed: dispatching `tracks.yml` uses the same **Actions: write** as refresh, and the workflow's own `GITHUB_TOKEN` writes the file and starts the scrape (`contents: write` and `actions: write` in its one job). Without the site, run **Actions → Role tracks → Run workflow** with `paused` = `uiux,sde`, or `none` to turn every track on.
 
 ---
 

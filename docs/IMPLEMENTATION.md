@@ -275,16 +275,24 @@ The `if: always()` means publishing can happen even when a scrape or WARP job fa
 ### 3.7 `tracks.yml` (role-track switch)
 
 - `workflow_dispatch` only, input `paused`: role slugs separated by commas, or `none`
-- Top-level `permissions: contents: read`; the one job `save` has `contents: write` and keeps
-  the checkout's persisted token (it pushes the `data` branch, like `publish`)
+- Top-level `permissions: contents: read`; the one job `save` has `contents: write` (it keeps
+  the checkout's persisted token to push the `data` branch, like `publish`) and `actions: write`
+  (to start `scrape.yml` for a resumed track)
 - `concurrency: jobhunt-tracks`, `cancel-in-progress: false`: the latest pending choice wins
 - `timeout-minutes: 5`
 - The input reaches the script as the `PAUSED` environment variable and must match
   `^(none|[a-z]+(,[a-z]+)*)$`; `tracks.py` then rejects unknown slugs.
 
 ```bash
-python automation/tracks.py set --paused "$PAUSED" --branch data --attempts 5
+python automation/tracks.py set --paused "$PAUSED" --branch data --attempts 5 \
+  --resumed-file resumed.txt
+# then, for each role in resumed.txt (paused before, live now):
+gh workflow run scrape.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f role="$role"
 ```
+
+`resumed.txt` compares the `tracks.json` being replaced (or the profile defaults, before the
+first save) with the new list, so a resumed track is scraped the same day instead of waiting
+for 03:00 IST. Saving the same state again starts nothing.
 
 `tracks.py set` builds a new orphan commit from the current `data` tree with `tracks.json`
 replaced (git plumbing in a private index: `read-tree`, `hash-object`, `update-index`,
@@ -775,9 +783,12 @@ Each role is a real route: `/jobs/genai`, `/jobs/data`, `/jobs/uiux`, `/jobs/ba`
 ### 6.5.1 Role-track switch (`TrackSwitch.tsx`, `lib/useTracks.ts`)
 
 - Mounted once in `app/layout.tsx`; renders nothing until opened. Opens on `Alt+Shift+T`
-  (ignored inside form fields) or 5 clicks/taps within 2.5 s on an element marked
+  (`isOwnerShortcut` in `lib/shortcuts.ts`: the physical key, so any keyboard layout, also
+  inside form fields; `Alt+Shift+R` uses the same helper) or 5 clicks/taps within 2.5 s on an
+  element marked
   `data-owner-switch` (the intro's JOBHUNT logo and "Live job data" label, the dashboard's
   Live label).
+- After Save, the panel says which tracks are back ("scraping starts now") — `trackNotice()`.
 - Lists the five roles with on/off switches, a password field (the refresh password; the
   remembered one from `jobhunt.refreshKey` is filled in) and Save. Errors use the refresh
   dialog's rules (`passwordError`): wrong password, lockout, refresh disabled.
@@ -1144,6 +1155,7 @@ On Windows PowerShell, write the JSON body to a file and use `--data-binary "@fi
 | `429 Recently refreshed` | 25-minute cooldown | Wait for the cooldown |
 | `403 Blocked origin` | Refresh called from an unapproved origin | Use the Vercel domain or localhost |
 | `409 track_paused` on refresh | That role track is paused | Switch it on (`Alt+Shift+T`), then refresh |
+| `Alt+Shift+T` does nothing | A tab opened before the deploy runs the old code | Reload the tab (Ctrl+Shift+R); on a phone use the 5 taps |
 | A role's gate, card and tab are missing | The track is paused | Open the switch (`Alt+Shift+T`) or run Actions → Role tracks with `paused=none` |
 | Switch saved but other visitors still see the old state | `tracks.yml` has not finished, or caches (≤ 30 s) | Check the Role tracks run; wait a minute |
 | Indeed has 0 jobs | Cloud IP blocked | Expected; WARP is best-effort |
