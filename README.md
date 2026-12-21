@@ -223,8 +223,9 @@ default and scraped daily.
   **Instahyre is not scraped:** its search sits behind a Cloudflare bot challenge and lists
   jobs only to signed-in candidates, so the dashboard links to an Instahyre search instead.
 - **Titles:** an allow-list (`COMMS_TITLE`) with exclusions for the other families that say
-  "communication": telecom and network engineers, communication designers, soft-skills
-  trainers, customer support, BPO and sales.
+  "communication": telecom and network engineers, automotive and communication-software
+  roles, communication designers, technical writers, CRM "Comms Cloud" consulting,
+  soft-skills trainers, customer support, BPO and sales.
 - **Ranking:** a 4–10 year band (the candidate has about 6.5 years), **product companies
   first** (IT services, consulting and staffing firms rank lower) and a boost for
   **remote or hybrid** work.

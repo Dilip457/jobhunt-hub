@@ -249,7 +249,9 @@ Titles are an allow-list, like BA: `COMMS_TITLE` in `api_sources.py` keeps commu
 comms, MarComm, public/media relations, PR manager/specialist/lead, corporate affairs,
 employer brand and employee engagement titles, and `COMMS_TITLE_EXCLUDE` drops the other
 families that say "communication": telecom, RF, network and unified-communications
-engineering, communication designers, soft-skills and English trainers, customer support,
+engineering, automotive/vehicle communication software ("SW", "diagnostic"), communication
+designers, technical writers and technical consulting (e.g. CRM "Comms Cloud"), soft-skills
+and English trainers, customer support,
 BPO, sales, medical/scientific writing and internships. `title_tracks()` gives a comms title
 to `comms` alone, after the BA check.
 

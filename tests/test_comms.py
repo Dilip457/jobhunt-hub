@@ -65,6 +65,10 @@ def test_other_communication_families_are_dropped():
         "Sales Manager",
         "Marketing Manager",
         "Content Writer",
+        "VM Brakes Diagnostic Communication SW [Indian OEM]",
+        "Manager, Technical Consulting, Revenue Cloud/Comms Cloud",
+        "Technical Writer, Critical Incident Communications",
+        "Vehicle Communication Software Lead",
     ]
     for title in drop:
         assert not title_relevant("comms", title, resolve_overlap=True), title
