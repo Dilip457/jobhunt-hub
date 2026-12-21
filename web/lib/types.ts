@@ -106,6 +106,24 @@ export interface RefreshAccepted {
   dispatchedAt: string;
 }
 
+/**
+ * GET /api/tracks: the role tracks paused by the owner's hidden switch. A
+ * paused role is not scraped and its gate, card and tab are hidden.
+ * `saved` is false while tracks.json does not exist yet and the defaults
+ * (pausedByDefault in lib/roles.ts) apply.
+ */
+export interface TracksResponse {
+  paused: RoleSlug[];
+  saved: boolean;
+}
+
+/** Body of a 202 from POST /api/tracks. */
+export interface TracksAccepted {
+  ok: true;
+  paused: RoleSlug[];
+  dispatchedAt: string;
+}
+
 export interface RoleMeta {
   slug: RoleSlug;
   label: string;
@@ -115,4 +133,10 @@ export interface RoleMeta {
   accent: string;
   accentSoft: string;
   blurb: string;
+  /**
+   * Paused until the owner switches it on. Mirrors "paused": true in
+   * profiles/<slug>.json (tests/test_roles_consistency.py checks it); only
+   * used until tracks.json is first saved on the data branch.
+   */
+  pausedByDefault?: boolean;
 }

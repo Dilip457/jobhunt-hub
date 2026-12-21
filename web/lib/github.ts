@@ -7,6 +7,8 @@ const GITHUB_API = "https://api.github.com";
 const REPO = process.env.GITHUB_REPO ?? "";
 const TOKEN = process.env.GITHUB_TOKEN ?? "";
 const WORKFLOW = process.env.GITHUB_WORKFLOW ?? "scrape.yml";
+/** Saves the paused role tracks (the owner's hidden switch). */
+const TRACKS_WORKFLOW = process.env.GITHUB_TRACKS_WORKFLOW ?? "tracks.yml";
 const DATA_BRANCH = process.env.GITHUB_DATA_BRANCH ?? "data";
 const DISPATCH_REF = process.env.GITHUB_DISPATCH_REF ?? "main";
 
@@ -284,13 +286,26 @@ export interface DispatchResult {
 }
 
 export async function dispatchWorkflow(role: RoleSlug | "all"): Promise<DispatchResult> {
+  return dispatch(WORKFLOW, { role });
+}
+
+/**
+ * Save the paused role tracks: tracks.yml writes tracks.json on the data
+ * branch. Uses the same Actions: write permission as a refresh, so the token
+ * needs nothing more.
+ */
+export async function dispatchTracksWorkflow(paused: string): Promise<DispatchResult> {
+  return dispatch(TRACKS_WORKFLOW, { paused });
+}
+
+async function dispatch(workflow: string, inputs: Record<string, string>): Promise<DispatchResult> {
   if (!isConfigured()) return { ok: false, detail: "GitHub is not configured on this deployment." };
 
   try {
-    const response = await ghFetch(`/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+    const response = await ghFetch(`/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ref: DISPATCH_REF, inputs: { role } }),
+      body: JSON.stringify({ ref: DISPATCH_REF, inputs }),
     });
 
     if (response.ok || response.status === 204) return { ok: true };

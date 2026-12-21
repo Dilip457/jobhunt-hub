@@ -1,0 +1,45 @@
+name: Role tracks
+run-name: Role tracks
+
+# The owner's hidden switch on the site (Alt+Shift+T) dispatches this to pause
+# or resume role tracks. It writes tracks.json on the data branch; scrape.yml
+# gives paused roles no runner and the site hides their gates. Can also be run
+# by hand from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      paused:
+        description: "Roles to pause, comma separated (genai,data,uiux,ba,sde), or none"
+        required: true
+        default: none
+        type: string
+
+permissions:
+  contents: read
+
+# Toggles queue in order; a newer pending one replaces an older pending one,
+# and the latest choice is the one that should win.
+concurrency:
+  group: jobhunt-tracks
+  cancel-in-progress: false
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Pushes the data branch through the token checkout persists (like publish).
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout portal
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Save paused roles to the data branch
+        env:
+          PAUSED: ${{ inputs.paused }}
+        run: |
+          if [[ ! "$PAUSED" =~ ^(none|[a-z]+(,[a-z]+)*)$ ]]; then
+            echo "::error title=Bad input::paused must be 'none' or role slugs separated by commas"
+            exit 2
+          fi
+          python automation/tracks.py set --paused "$PAUSED" --branch data --attempts 5

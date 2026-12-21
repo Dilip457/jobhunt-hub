@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from roles import ROLES
+from tracks import TRACKS_FILE, parse_paused
 
 LOCK_STALE_MINUTES = 240
 # Seconds before a git call is abandoned, so a stalled fetch or a credential
@@ -53,16 +54,21 @@ def parse_stamp(value: object) -> Optional[datetime]:
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
-def oldest_role_age_hours(manifest: Dict) -> Optional[float]:
+def oldest_role_age_hours(manifest: Dict, paused: tuple = ()) -> Optional[float]:
     """Age in hours of the stalest role in a manifest, or None if no role has a time.
 
     The oldest role decides: a one-role refresh must not make every other
     role look fresh. Timestamps are compared as datetimes, not strings, so
-    "+05:30" (PC) and "+00:00" (CI) values order correctly.
+    "+05:30" (PC) and "+00:00" (CI) values order correctly. Paused roles are
+    stale on purpose and are left out.
     """
     stamps = [
         when
-        for when in (parse_stamp(item.get("generated_at")) for item in (manifest.get("roles") or {}).values())
+        for when in (
+            parse_stamp(item.get("generated_at"))
+            for slug, item in (manifest.get("roles") or {}).items()
+            if slug not in paused
+        )
         if when
     ]
     if not stamps:
@@ -106,13 +112,12 @@ def read_profile(portal: str, role: str) -> Dict:
         return json.load(handle)
 
 
-def published_age_hours(portal: str) -> Optional[float]:
-    """Age in hours of the oldest published role data, read from origin/data."""
-    run(["git", "fetch", "origin", "data"], cwd=portal)
+def show_data_file(portal: str, name: str) -> Optional[str]:
+    """Text of <name> on origin/data (after a fetch), or None when unreadable."""
     try:
         # Explicit UTF-8: the Windows default code page mangles or drops it.
         result = subprocess.run(
-            ["git", "show", "origin/data:manifest.json"],
+            ["git", "show", f"origin/data:{name}"],
             cwd=portal,
             capture_output=True,
             encoding="utf-8",
@@ -121,16 +126,24 @@ def published_age_hours(portal: str) -> Optional[float]:
             env=git_env(),
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        log(f"could not read the published manifest: {exc}")
+        log(f"could not read the published {name}: {exc}")
         return None
     if result.returncode != 0 or not result.stdout:
         return None
+    return result.stdout
+
+
+def published_age_hours(portal: str, paused: tuple = ()) -> Optional[float]:
+    """Age in hours of the oldest published (not paused) role data, read from origin/data."""
+    text = show_data_file(portal, "manifest.json")
+    if text is None:
+        return None
     try:
-        manifest = json.loads(result.stdout)
+        manifest = json.loads(text)
     except json.JSONDecodeError:
         return None
 
-    return oldest_role_age_hours(manifest) if isinstance(manifest, dict) else None
+    return oldest_role_age_hours(manifest, paused) if isinstance(manifest, dict) else None
 
 
 def clear_role_artifacts(artifacts: str, role: str) -> List[str]:
@@ -192,7 +205,14 @@ def main() -> int:
         os.remove(lock_path)
 
     # ── Decide which roles need refreshing ──────────────────────────────────
-    age_hours = published_age_hours(portal)
+    # Paused role tracks (the owner's switch on the site, see tracks.py) are
+    # skipped unless named with --roles.
+    run(["git", "fetch", "origin", "data"], cwd=portal)
+    paused = parse_paused(show_data_file(portal, TRACKS_FILE))
+    active = [role for role in ROLES if role not in paused]
+    if paused:
+        log(f"paused role tracks: {', '.join(paused)}")
+    age_hours = published_age_hours(portal, paused)
     last_run = None
     if os.path.exists(state_path):
         try:
@@ -217,13 +237,13 @@ def main() -> int:
         roles = [r for r in requested if r in ROLES]
         reason = "explicit --roles"
     elif args.force:
-        roles = list(ROLES)
+        roles = active
         reason = "--force"
     elif age_hours is None or age_hours > args.max_age_hours:
         if last_run_age is not None and last_run_age < args.min_gap_hours:
             log(f"data is stale but last run was {last_run_age:.1f}h ago; waiting")
             return 0
-        roles = list(ROLES)
+        roles = active
         reason = f"stale (>{args.max_age_hours}h)"
     else:
         log("data is fresh; nothing to do")

@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { dispatchWorkflow, getRunStatus, isConfigured, REFRESH_COOLDOWN_MINUTES } from "@/lib/github";
+import { originAllowed } from "@/lib/origin";
+import { getPausedRoles } from "@/lib/tracksServer";
 import { checkRefreshAttempt, clientIp, wrongKeyDelay } from "@/lib/refreshAuth";
 import { TOO_MANY_ATTEMPTS_CODE, tooManyAttemptsMessage } from "@/lib/refreshPrompt";
 import { createKeyedLock } from "@/lib/ttlCache";
@@ -23,40 +25,6 @@ export const dynamic = "force-dynamic";
  */
 const DISPATCH_LOCK_MS = 60_000;
 const dispatchLock = createKeyedLock(DISPATCH_LOCK_MS);
-
-function hostOf(value: string | undefined | null): string | null {
-  if (!value) return null;
-  try {
-    return new URL(value.includes("://") ? value : `https://${value}`).hostname;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Same-origin (CSRF) check. A browser always sends Origin on a cross-site
- * POST and a page cannot forge it, so a page on another site cannot use the
- * owner's remembered key. Only this deployment's own hosts are accepted; the
- * old blanket `*.vercel.app` rule let any Vercel-hosted page trigger a scrape.
- * A script can set Origin and Host to anything, so this is not access control:
- * the refresh key is (see checkRefreshKey).
- */
-function originAllowed(request: NextRequest): boolean {
-  const host = hostOf(request.headers.get("origin"));
-  if (!host) return false;
-  if (process.env.NODE_ENV !== "production" && (host === "localhost" || host === "127.0.0.1")) {
-    return true;
-  }
-
-  const allowed = [
-    hostOf(request.headers.get("x-forwarded-host") ?? request.headers.get("host")),
-    hostOf(process.env.NEXT_PUBLIC_SITE_URL),
-    hostOf(process.env.VERCEL_URL),
-    hostOf(process.env.VERCEL_BRANCH_URL),
-    hostOf(process.env.VERCEL_PROJECT_PRODUCTION_URL),
-  ];
-  return allowed.includes(host);
-}
 
 export async function POST(request: NextRequest) {
   if (!originAllowed(request)) {
@@ -97,6 +65,15 @@ export async function POST(request: NextRequest) {
 
   if (role !== "all" && !isRoleSlug(role)) {
     return Response.json({ error: "Unknown role" }, { status: 400 });
+  }
+
+  // A paused track gets no runner (matrix.py skips it), so a dispatch would
+  // only start an empty run. "all" still runs the live tracks.
+  if (role !== "all" && (await getPausedRoles()).paused.includes(role as RoleSlug)) {
+    return Response.json(
+      { error: "This role track is paused. Switch it on first (Alt+Shift+T).", code: "track_paused" },
+      { status: 409 },
+    );
   }
 
   if (!isConfigured()) {

@@ -43,3 +43,7 @@ ROLES: Tuple[str, ...] = _ordered(PROFILES)
 REPOS: Dict[str, str] = {slug: PROFILES[slug]["repo"] for slug in ROLES if PROFILES[slug].get("repo")}
 # Optional pinned commit per vendor repo; empty means the default branch.
 REFS: Dict[str, str] = {slug: PROFILES[slug].get("repo_ref", "") for slug in ROLES}
+# Roles paused until the owner switches them back on ("paused": true in the
+# profile). Only the default: once the owner's hidden switch has saved
+# tracks.json on the data branch, that file decides (see tracks.py).
+DEFAULT_PAUSED: Tuple[str, ...] = tuple(slug for slug in ROLES if PROFILES[slug].get("paused"))

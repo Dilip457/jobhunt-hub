@@ -30,6 +30,7 @@ from export import canonical_url, dedupe_jobs, states_experience, valid_url
 EXPERIENCE_FIELDS = ("experience_min", "experience_max", "experience_source", "experience_level")
 RESOLVED_EXPERIENCE = {"board", "text", "page", "level"}
 from roles import ROLES
+from tracks import TRACKS_FILE, parse_paused
 
 DEFAULT_RETENTION_DAYS = 21
 # A job no scrape has returned for this long is treated as closed.
@@ -476,7 +477,14 @@ def build_payloads(
     retention_days: int,
     unseen_days: int,
     no_merge: bool,
+    paused: Tuple[str, ...] = (),
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, str]]:
+    """Merge each role's artifacts into its previous data.
+
+    A paused role (tracks.py) has no artifact by design. It is published as
+    "paused" with its previous jobs, so the site can show it again the moment
+    it is switched back on; retention still ages its jobs out meanwhile.
+    """
     payloads: Dict[str, Dict[str, Any]] = {}
     statuses: Dict[str, str] = {}
 
@@ -519,7 +527,7 @@ def build_payloads(
             # unseen-days pruning here: when the scrape failed, a job missing
             # from the run is no evidence that it closed.
             payloads[role] = merge_payloads(previous_payload, {"role": role}, retention_days)
-            statuses[role] = "kept-previous"
+            statuses[role] = "paused" if role in paused else "kept-previous"
             print(
                 f"[publish] {role}: no fresh data, keeping previous JSON "
                 f"({len(previous_payload.get('jobs') or [])} -> {payloads[role]['count']} after retention)"
@@ -585,6 +593,7 @@ def write_step_summary(payloads: Dict[str, Dict[str, Any]], statuses: Dict[str, 
         lines.append(
             f"| {role} | {len(jobs)} | {statuses.get(role, 'missing')} | {years} | {level} | {len(jobs) - years - level} |"
         )
+        # A paused role has no fresh data on purpose; no warning for it.
         if statuses.get(role) in ("kept-previous", "missing"):
             # GitHub renders this as a warning annotation on the run.
             print(f"::warning title=No fresh {role} jobs::{role} published as {statuses.get(role)}")
@@ -601,6 +610,7 @@ def push_data_branch(
     manifest: Dict[str, Any],
     expected_head: str,
     now: str,
+    tracks: Optional[str] = None,
 ) -> bool:
     """Write the orphan branch and push it. Returns False when the remote moved.
 
@@ -629,6 +639,12 @@ def push_data_branch(
 
         with open(os.path.join(worktree, "manifest.json"), "w", encoding="utf-8") as handle:
             json.dump(manifest, handle, ensure_ascii=False, indent=1)
+
+        # The owner's paused role tracks (tracks.py). The branch is rebuilt
+        # from scratch, so a file not written here would be lost.
+        if tracks is not None:
+            with open(os.path.join(worktree, TRACKS_FILE), "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(tracks)
 
         # Vercel auto-deploys every branch. This branch contains only JSON (no
         # `web/` app), so Vercel's build fails with: "The specified Root
@@ -711,9 +727,11 @@ def publish(args: argparse.Namespace, repo_dir: str, artifacts: str) -> int:
             print(f"[publish] fetch of '{args.branch}' timed out")
         expected_head = remote_head(args.branch, repo_dir)
         previous = read_previous(expected_head, repo_dir)
+        tracks = file_at(expected_head, TRACKS_FILE, repo_dir) if expected_head else None
+        paused = parse_paused(tracks)
 
         payloads, statuses = build_payloads(
-            artifacts, previous, args.retention_days, args.unseen_days, args.no_merge
+            artifacts, previous, args.retention_days, args.unseen_days, args.no_merge, paused
         )
         if not payloads:
             print("[publish] nothing to publish")
@@ -722,7 +740,7 @@ def publish(args: argparse.Namespace, repo_dir: str, artifacts: str) -> int:
         now = utc_now()
         manifest = build_manifest(payloads, statuses, now)
 
-        if push_data_branch(repo_dir, args.branch, payloads, manifest, expected_head, now):
+        if push_data_branch(repo_dir, args.branch, payloads, manifest, expected_head, now, tracks):
             write_step_summary(payloads, statuses)
             print(f"[publish] published {len(payloads)} role(s) to '{args.branch}'")
             for role, payload in payloads.items():

@@ -66,6 +66,13 @@ Hidden dashboard shortcut (Alt+Shift+R)
   → .github/workflows/scrape.yml
   → artifacts + data branch
   → /api/status polling → fresh=1 reload
+
+Hidden role-track switch (Alt+Shift+T, or 5 taps on the logo / Live label)
+  → web/components/TrackSwitch.tsx save()
+  → POST /api/tracks → web/lib/github.ts dispatchTracksWorkflow()
+  → .github/workflows/tracks.yml → automation/tracks.py set → tracks.json on data
+  → scrape.yml prepare → matrix.py skips paused roles
+  → /api/tracks → useTracks() hides paused gates, cards and tabs
 ```
 
 ---
@@ -78,8 +85,11 @@ Hidden dashboard shortcut (Alt+Shift+R)
 | One role dashboard `/jobs/[role]` | `web/app/jobs/[role]/page.tsx` | `RolePage`, `generateStaticParams`, `generateMetadata` |
 | Jobs API | `web/app/api/jobs/route.ts` | `GET` |
 | Run-status API | `web/app/api/status/route.ts` | `GET` |
-| Refresh API | `web/app/api/refresh/route.ts` | `POST`, `originAllowed` |
+| Refresh API | `web/app/api/refresh/route.ts` | `POST` (origin check: `web/lib/origin.ts` `originAllowed`) |
+| Role-track API | `web/app/api/tracks/route.ts` | `GET`, `POST` |
+| Hidden role-track switch | `web/components/TrackSwitch.tsx` (mounted in `web/app/layout.tsx`) | `Alt+Shift+T`, or 5 taps on `[data-owner-switch]` |
 | Daily / manual scrape | `.github/workflows/scrape.yml` | jobs `prepare`, `scrape`, `warp`, `publish` |
+| Pause / resume role tracks | `.github/workflows/tracks.yml` → `automation/tracks.py` | job `save`; `tracks.py set --paused <slugs or none>` |
 | Vendor pipeline + export | `automation/run_source.py` | `main()`, `run()` |
 | Direct portal scrapers | `automation/portal_scrapers.py` | `main()`, `collect_portal_jobs()` |
 | Cloud-safe APIs + ATS | `automation/api_sources.py` | `main()`, `collect_api_jobs()` |
@@ -96,6 +106,7 @@ Hidden dashboard shortcut (Alt+Shift+R)
 jobhunt-hub/
 ├─ .github/workflows/
 │  ├─ scrape.yml                 # daily scrape, WARP, publish
+│  ├─ tracks.yml                 # saves the paused role tracks (tracks.json on data)
 │  ├─ experience-probe.yml       # manual: show what cards will say for live postings
 │  └─ ci.yml                     # pytest, pip-audit, lint, typecheck, npm audit, web tests, build on PRs
 ├─ .github/dependabot.yml        # weekly updates for pinned actions and npm packages
@@ -106,8 +117,9 @@ jobhunt-hub/
 │  ├─ api_sources.py             # APIs, ATS boards, simple score, build_job
 │  ├─ enrich_experience.py       # reads experience from the posting page (LinkedIn, Foundit, others)
 │  ├─ publish.py                 # merge artifacts + force-push data branch
-│  ├─ matrix.py                  # role → vendor repo matrix
-│  ├─ roles.py                   # role list + vendor repos from profiles/
+│  ├─ matrix.py                  # role → vendor repo matrix, minus paused roles
+│  ├─ roles.py                   # role list + vendor repos (+ DEFAULT_PAUSED) from profiles/
+│  ├─ tracks.py                  # paused role tracks: parse_paused, set_paused
 │  ├─ agent.py                   # optional local residential-IP agent
 │  ├─ install-agent.ps1          # optional Windows Task Scheduler setup
 │  ├─ run-agent.ps1              # Task Scheduler entry point
@@ -127,7 +139,7 @@ jobhunt-hub/
 │  │  ├─ page.tsx                # /
 │  │  ├─ globals.css             # all visual styling and responsive layout
 │  │  ├─ jobs/[role]/page.tsx    # /jobs/genai|data|uiux|ba|sde
-│  │  └─ api/{jobs,refresh,status}/route.ts
+│  │  └─ api/{jobs,refresh,status,tracks}/route.ts
 │  ├─ components/
 │  │  ├─ IntroPage.tsx            # dynamic loader for the cinematic
 │  │  ├─ IntroBoot.tsx            # clean first paint / loading screen
@@ -144,6 +156,7 @@ jobhunt-hub/
 │  │  ├─ StatsBar.tsx             # job/company/source/updated figures, set as type
 │  │  ├─ RoleSwitcher.tsx         # in-dashboard role tabs
 │  │  ├─ ConfirmRefresh.tsx       # hidden-refresh confirmation dialog
+│  │  ├─ TrackSwitch.tsx          # hidden role-track switch (Alt+Shift+T)
 │  │  ├─ RefreshPanel.tsx         # queued/running/success/failed progress
 │  │  ├─ BrandMark.tsx            # "Next Step" brand mark: CSS 3D steps, a red dot climbing
 │  │  ├─ AnimatedFavicon.tsx      # transparent canvas favicon, 8 fps, pauses while the scene or scrolling is busy
@@ -155,6 +168,10 @@ jobhunt-hub/
 │  │  ├─ roles.ts                 # role labels, accents, blurbs
 │  │  ├─ service.ts               # data branch first, seed fallback
 │  │  ├─ github.ts                # Contents API, Actions status, dispatch
+│  │  ├─ tracks.ts                # paused-track rules (server + browser)
+│  │  ├─ tracksServer.ts          # cached tracks.json read
+│  │  ├─ useTracks.ts             # browser store + useTracks() hook
+│  │  ├─ origin.ts                # same-origin check for POST routes
 │  │  ├─ prefetch.ts              # warm /api/jobs during the intro
 │  │  ├─ renderQuality.ts         # frame-time governor for the intro's pixel ratio
 │  │  ├─ sound.ts                 # the cues, synthesised with the Web Audio API; the on/off preference
@@ -195,7 +212,8 @@ jobhunt-hub/
 | `/jobs/ba` | `web/app/jobs/[role]/page.tsx` | `RolePage` | Business Analyst dashboard (entry-level first) |
 | `/jobs/sde` | `web/app/jobs/[role]/page.tsx` | `RolePage` | Software Development Engineer dashboard |
 | Invalid role | `web/app/jobs/[role]/page.tsx` | `redirect("/")` | Unknown slug returns home |
-| App shell | `web/app/layout.tsx` | `metadata`, `viewport`, `RootLayout`, `AnimatedFavicon`, `SoundEffects` | Fonts, `noindex`, theme colour, versioned favicon/manifest links, GLB preload |
+| Paused role | `web/components/JobDashboard.tsx` | `rolePaused` → `router.replace("/")` | A paused track's page returns home once `/api/tracks` confirms |
+| App shell | `web/app/layout.tsx` | `metadata`, `viewport`, `RootLayout`, `AnimatedFavicon`, `SoundEffects`, `TrackSwitch` | Fonts, `noindex`, theme colour, versioned favicon/manifest links, GLB preload |
 
 `web/app/globals.css` owns:
 
@@ -217,7 +235,7 @@ jobhunt-hub/
 | Boot screen | `web/components/IntroBoot.tsx` | `IntroBoot` | Brand, loader, no headline, no role cards |
 | Cinematic scene | `web/components/CinematicIntro.tsx` | `CinematicIntro`, `Phase`, `SceneController`, `createIdleClip`, `adductWalkClip`, `WALK_ADDUCTION`, `IDLE_ADDUCTION`, `HAND_TWIST`, `installCleanClothing`, `SKIN_BAND`, `TEE_V`, `TEE_FACING`, `cameraFovForAspect`, `narrowFactor`, `shortViewportFactor`, `updateSelectorShot`, `travelProfile`, `travelDuration`, `applyPhase`, `updateCharacter`, `updateTurntable`, `updateCamera`, `onPointerDown`, `onPointerMove` | Greeting, pullback, path, turn, walk, gates, clean clothing material split, fragment-masked white tee panel and skin collar band, split walk/idle adduction, palm-inward idle hands, aspect- and height-aware selector camera, gate-fitting departure tracking, selection, turntable drag/optional auto-rotate, transition |
 | Static fallback | `web/components/StaticIntro.tsx` | `StaticIntro`, `STATIC_GREETING_MS` | `HI.` for 4 s, then the five destinations; no canvas |
-| Role cards | `web/components/RoleDestinations.tsx` | `RoleDestinations` | Accessible buttons for GenAI / Data / UI/UX / Business Analyst |
+| Role cards | `web/components/RoleDestinations.tsx` | `RoleDestinations` | Accessible buttons for the live tracks (paused ones are left out; `data-count` sizes the grid) |
 | Dashboard controller | `web/components/JobDashboard.tsx` | `JobDashboard`, `PAGE_SIZE`, `triggerRefresh`, `switchRole`, `resetFilters`, `filtered`, `shownJobs` | Route data, filters, URL sync, pagination, role switch, refresh state |
 | Filters UI | `web/components/Filters.tsx` | `Filters` | Search, city, experience, source, match floor, posted range, sort, score visibility, reset |
 | Job card | `web/components/JobCard.tsx` | `JobCard`, `FLIP_MS` | Front: company wordmark in its own colour (`companyHue`) with a corner bloom, score in white with tier word and a New chip under it, title, city · experience, snippet, source · date, Apply (outlined, fills with the company colour on hover). Back: the listing's words, the score's parts as bars (`matchAxes()`), company · city, Apply. Lights in the role colour where the pointer lands and turns over after 1.2 s (hover-capable pointers, motion not reduced); a click, tap, Enter or Space anywhere but Apply turns it over or back |
@@ -228,7 +246,8 @@ jobhunt-hub/
 | Score estimate | `web/lib/estimate.ts` | `estimateParts` | The scraper's `score_parts()` in the browser: copies of `ROLE_TITLE_TOKENS`, `ROLE_SKILLS`, `ROLE_TOOLS` and the caps; experience from `utils.ts` bands |
 | Ranking | `web/lib/rank.ts` | `compareByRole`, `rankJobs`, `topMatch`, `newJobs`, `scoreAxes`, `matchBands` | The role's default order shared by the list and the overview; parts and bands for the signal panel |
 | Stats | `web/components/StatsBar.tsx` | `StatsBar` | Open jobs, companies, sources, time since the last scrape, as type under the title |
-| Role switcher | `web/components/RoleSwitcher.tsx` | `RoleSwitcher` | In-dashboard role tabs |
+| Role switcher | `web/components/RoleSwitcher.tsx` | `RoleSwitcher` | In-dashboard role tabs for the live tracks |
+| Role-track switch | `web/components/TrackSwitch.tsx` | `TrackSwitch`, `OWNER_TAPS`, `OWNER_TAP_WINDOW_MS` | Owner-only panel: a switch per role, refresh password, Save → `POST /api/tracks`; opened by `Alt+Shift+T` or 5 taps on `[data-owner-switch]` |
 | Refresh confirmation | `web/components/ConfirmRefresh.tsx` | `ConfirmRefresh` | “Refresh … jobs?” dialog; password form (hidden `username` + `current-password` field, so browsers offer to save it), “Remember on this device”, inline “Wrong password” / lockout error (`aria-live`); Escape/backdrop cancel |
 | Refresh progress | `web/components/RefreshPanel.tsx` | `RefreshPanel`, `STEPS`, `activeStep` | Queued/running/success/failed progress, elapsed time, run log link |
 | Brand mark | `web/components/BrandMark.tsx` | `BrandMark` | "Next Step": three isometric CSS 3D steps (top one blue) and a red dot hopping up them every 3.6 s (`brand-climb` in `globals.css`); em-sized, 42px desktop / 36px phone; the dot rests on the top step under `prefers-reduced-motion` |
@@ -242,9 +261,13 @@ jobhunt-hub/
 | File | Key symbols | Owns |
 |---|---|---|
 | `web/lib/types.ts` | `RoleSlug`, `ROLE_SLUGS`, `isRoleSlug`, `ScoreParts`, `Job`, `RoleData`, `Manifest`, `StatusResponse`, `RoleMeta` (`shortLabel`) | The public data contract |
-| `web/lib/roles.ts` | `ROLES`, `DEFAULT_ROLE`, `getRole` | Labels, short labels, descriptions, accents and blurbs |
+| `web/lib/roles.ts` | `ROLES`, `DEFAULT_ROLE`, `getRole`, `DEFAULT_PAUSED` | Labels, short labels, descriptions, accents, blurbs and `pausedByDefault` (mirrors `"paused"` in the profiles) |
+| `web/lib/tracks.ts` | `pausedFromFile`, `parsePausedBody`, `pausedInput`, `normalisePaused`, `activeRoles`, `samePaused` | Paused-track rules, the same as `automation/tracks.py` |
+| `web/lib/tracksServer.ts` | `getPausedRoles`, `TRACKS_FILE` | Reads `tracks.json` from the `data` branch (30 s cache, last good value on failure) |
+| `web/lib/useTracks.ts` | `useTracks`, `loadTracks`, `applySavedTracks`, `resolvePaused`, `PENDING_MS` | Browser store: defaults first, then `/api/tracks`; keeps the owner's save for up to 10 min until the server agrees |
+| `web/lib/origin.ts` | `originAllowed` | Same-origin (CSRF) check for `/api/refresh` and `/api/tracks` |
 | `web/lib/service.ts` | `getRoleData` | Reads the `data` branch, falls back to seed JSON |
-| `web/lib/github.ts` | `readJsonFromDataBranch` (raw media type, works above 1 MB), `getRunStatus`, `runRole`, `cooldownRemaining`, `dispatchWorkflow`, `REFRESH_COOLDOWN_MINUTES`, `isConfigured`, `isRefreshProtected` | All server-side GitHub access |
+| `web/lib/github.ts` | `readJsonFromDataBranch` (raw media type, works above 1 MB), `getRunStatus`, `runRole`, `cooldownRemaining`, `dispatchWorkflow`, `dispatchTracksWorkflow`, `REFRESH_COOLDOWN_MINUTES`, `isConfigured`, `isRefreshProtected` | All server-side GitHub access |
 | `web/lib/refreshAuth.ts` | `refreshMode`, `checkRefreshKey`, `checkRefreshAttempt`, `createAttemptLimiter`, `refreshLimiter`, `clientIp`, `wrongKeyDelay` | Refresh password check (constant-time over SHA-256 digests) and the in-memory wrong-password lockout (5 per IP or IPv6 /64, over 30 overall, in 15 min → 15 min lock) |
 | `web/lib/refreshPrompt.ts` | `passwordError`, `tooManyAttemptsMessage`, `TOO_MANY_ATTEMPTS_CODE`, `WRONG_PASSWORD_MESSAGE` | Password dialog copy shared by the dashboard and `/api/refresh` |
 | `web/lib/prefetch.ts` | `prefetchRole`, `takePrefetchedRole` | Starts `/api/jobs` during the intro and consumes it once |
@@ -367,7 +390,9 @@ Read with `parseFilterParams()` and written with `filterSearch()` (`web/lib/filt
 |---|---|---|---|---|
 | `GET /api/jobs` | `web/app/api/jobs/route.ts` | `role=genai`, `data`, `uiux` or `ba`; optional `fresh` (honoured only with a valid `x-refresh-token`) | `RoleData` JSON | `400` unknown role; `502` load error; `s-maxage=60` unless `fresh` is present (`private, no-store`) |
 | `GET /api/status` | `web/app/api/status/route.ts` | optional `role`; optional `since` (ISO time) | `StatusResponse` | Always `no-store`; returns a generic idle message if GitHub is unreachable or rejects the token (details go to the server log only); with `since`, reports `queued` + `awaitingRun` until a run created after it is listed |
-| `POST /api/refresh` | `web/app/api/refresh/route.ts` | `{ "role": "<role>" }` | `202 { ok, role, state: "queued", dispatchedAt }` | `403` blocked origin; `401` missing/wrong password (wrong ones answered after ~750 ms); `429` `code: "too_many_attempts"` with `minutesLeft` while that IP (5 wrong in 15 min) or everyone (over 30 wrong in 15 min) is locked out; `503` refresh disabled (`code: "refresh_disabled"`, production without `REFRESH_TOKEN`) or unconfigured; `400` bad body/role; `409` already running or just dispatched; `429` cooldown; `502` dispatch failed |
+| `GET /api/tracks` | `web/app/api/tracks/route.ts` | optional `fresh` (honoured only with a valid `x-refresh-token`) | `{ paused, saved }` | `s-maxage=30` unless `fresh` is present (`private, no-store`); `saved: false` means the profile defaults apply |
+| `POST /api/tracks` | `web/app/api/tracks/route.ts` | `{ "paused": ["uiux", "sde"] }` + `x-refresh-token` | `202 { ok, paused, dispatchedAt }` | Same `403` / `401` / `429` / `503` rules as refresh; `400` unless `paused` is a list of known slugs; `502` dispatch failed |
+| `POST /api/refresh` | `web/app/api/refresh/route.ts` | `{ "role": "<role>" }` | `202 { ok, role, state: "queued", dispatchedAt }` | `409` `code: "track_paused"` for a paused role; `403` blocked origin; `401` missing/wrong password (wrong ones answered after ~750 ms); `429` `code: "too_many_attempts"` with `minutesLeft` while that IP (5 wrong in 15 min) or everyone (over 30 wrong in 15 min) is locked out; `503` refresh disabled (`code: "refresh_disabled"`, production without `REFRESH_TOKEN`) or unconfigured; `400` bad body/role; `409` already running or just dispatched; `429` cooldown; `502` dispatch failed |
 
 Origin check (CSRF): the `Origin` header is required and must be the request host, the `NEXT_PUBLIC_SITE_URL` host, or one of `VERCEL_URL` / `VERCEL_BRANCH_URL` / `VERCEL_PROJECT_PRODUCTION_URL` (localhost too in development). The `x-refresh-token` header must match `REFRESH_TOKEN` (`web/lib/refreshAuth.ts`), the password or PIN the owner chose and set only in Vercel (a change needs a redeploy); a production build without `REFRESH_TOKEN` refuses every refresh. The lockout is checked before the password, so a locked IP is refused even with the right one; wrong passwords sent to `/api/jobs?fresh` count towards it too. It never applies in local development without a token.
 
@@ -375,7 +400,8 @@ Underlying GitHub calls: `web/lib/github.ts`
 
 - `readJsonFromDataBranch()` — Contents API when `GITHUB_TOKEN` exists, raw GitHub otherwise.
 - `getRunStatus()` — latest matching `scrape.yml` run, state mapping and 25-minute cooldown.
-- `dispatchWorkflow()` — `workflow_dispatch` with `{ role }`.
+- `dispatchWorkflow()` — `workflow_dispatch` of `scrape.yml` with `{ role }`.
+- `dispatchTracksWorkflow()` — `workflow_dispatch` of `tracks.yml` with `{ paused }` (`"uiux,sde"` or `"none"`).
 
 ---
 
@@ -554,12 +580,14 @@ The current implementation is a **preloaded, per-role prototype score**, not a u
 
 | Job | Depends on | Purpose | Main files |
 |---|---|---|---|
-| `prepare` | — | Builds role matrix | `automation/matrix.py` |
+| `prepare` | — | Reads `tracks.json` from `data`, builds the matrix of live roles, outputs `has_roles` | `automation/tracks.py`, `automation/matrix.py` |
 | `scrape` | `prepare` | Checks out vendor repo, installs deps, runs vendor pipeline + export (`--no-playwright`; direct portal scrapers own Naukri/Indeed) | `automation/run_source.py`, `automation/export.py` |
 | `warp` | `prepare` | Cloudflare WARP job for Indeed SEO + SimplyHired | `automation/portal_scrapers.py` |
 | `publish` | `prepare`, `scrape`, `warp` | Downloads all artifacts, merges and force-pushes `data` branch | `automation/publish.py` |
 
-Schedule: `30 21 * * *` UTC = 03:00 IST. Manual dispatch accepts `all | genai | data | uiux | ba`.
+Schedule: `30 21 * * *` UTC = 03:00 IST. Manual dispatch accepts `all | genai | data | uiux | ba | sde`. Paused roles get no runner either way; when none is left, `scrape`, `warp` and `publish` are skipped.
+
+`tracks.yml` (job `save`, the only job with `contents: write`) runs `automation/tracks.py set --paused "$PAUSED"`, which rewrites `tracks.json` on the `data` branch and keeps every other file. `publish.py` copies `tracks.json` into each rebuild and marks paused roles `paused`; `agent.py` skips them too.
 
 ### 9.2 Role configuration and vendor mapping
 
@@ -570,6 +598,8 @@ Schedule: `30 21 * * *` UTC = 03:00 IST. Manual dispatch accepts `all | genai | 
 | `uiux` | `profiles/uiux.json` | `Dilip457/UI-UX-Job_Hunt` | `jobs.db` |
 | `ba` | `profiles/ba.json` | `Dilip457/UI-UX-Job_Hunt` (patched) | `jobs.db` |
 | `sde` | `profiles/sde.json` | `Dilip457/UI-UX-Job_Hunt` (patched) | `jobs.db` |
+
+`uiux` and `sde` carry `"paused": true` (`roles.DEFAULT_PAUSED`): paused until the owner's switch saves `tracks.json`.
 
 `profiles/*.json` are **search configs**, not candidate resumes. They control keywords, cities, sources, minimum score and freshness.
 
@@ -730,9 +760,10 @@ Seed fallback: `web/data/genai.json`, `web/data/data.json`, `web/data/uiux.json`
 | `GITHUB_REPO` | `web/lib/github.ts` | `owner/repo` containing the `data` branch |
 | `GITHUB_TOKEN` | `web/lib/github.ts` | Actions read/write + Contents read |
 | `GITHUB_WORKFLOW` | `web/lib/github.ts` | Workflow filename, default `scrape.yml` |
+| `GITHUB_TRACKS_WORKFLOW` | `web/lib/github.ts` | Role-track switch workflow, default `tracks.yml` |
 | `GITHUB_DATA_BRANCH` | `web/lib/github.ts` | Default `data` |
 | `GITHUB_DISPATCH_REF` | `web/lib/github.ts` | Default `main` |
-| `NEXT_PUBLIC_SITE_URL` | `web/app/api/refresh/route.ts` | Origin allow-list |
+| `NEXT_PUBLIC_SITE_URL` | `web/lib/origin.ts` | Origin allow-list |
 
 ### 11.2 Deployment
 
@@ -791,6 +822,9 @@ Seed fallback: `web/data/genai.json`, `web/data/data.json`, `web/data/uiux.json`
 | Add an API/ATS source | `automation/api_sources.py` `fetch_*`, `SOURCES` | `collect_api_jobs()` |
 | Add a role track | `profiles/<role>.json`, `automation/matrix.py` `REPOS` | `web/lib/types.ts`, `roles.ts`, `publish.py` `ROLES`, `agent.py` `ROLES`, workflow choices; shared-vendor roles also need a patch in `run_source.py` |
 | Refresh cooldown | `web/lib/github.ts` `REFRESH_COOLDOWN_MINUTES` | refresh API + dialog copy |
+| Pause / resume a role track | The hidden switch (`Alt+Shift+T`), or Actions → Role tracks | Defaults: `"paused"` in `profiles/<role>.json` + `pausedByDefault` in `web/lib/roles.ts` (`tests/test_roles_consistency.py`) |
+| Hidden switch trigger | `web/components/TrackSwitch.tsx` (`OWNER_TAPS`, `OWNER_TAP_WINDOW_MS`, the key handler) | `data-owner-switch` in `CinematicIntro.tsx`, `StaticIntro.tsx`, `JobDashboard.tsx` |
+| Gate layout with fewer tracks | `CinematicIntro.tsx` `layoutGates()`, `GATE_SPACING` | `GATE_POSITIONS` (the five-gate arc) |
 | Retention window | `automation/publish.py` `DEFAULT_RETENTION_DAYS` | workflow `--retention-days` |
 | Schedule | `.github/workflows/scrape.yml` cron | `docs/ARCHITECTURE.md` |
 | Contact email | `JobDashboard.tsx`, `StaticIntro.tsx` | `README.md` |

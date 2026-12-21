@@ -25,6 +25,7 @@ import {
 import { compareByRole, topMatch } from "@/lib/rank";
 import { prefetchRole, takePrefetchedRole } from "@/lib/prefetch";
 import { passwordError, type RefreshRejection } from "@/lib/refreshPrompt";
+import { useTracks } from "@/lib/useTracks";
 import Filters from "./Filters";
 import BestMatch from "./BestMatch";
 import BrandMark from "./BrandMark";
@@ -161,6 +162,15 @@ export default function JobDashboard({ role }: Props) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [status, pushToast]);
+
+  // A paused track (the owner's hidden switch) has no dashboard: an old link
+  // or bookmark goes back to the role choice. Only once the server (or the
+  // owner's own save) has answered, so a just-resumed track is not bounced.
+  const tracks = useTracks();
+  const rolePaused = tracks.confirmed && tracks.paused.includes(role);
+  useEffect(() => {
+    if (rolePaused) router.replace("/");
+  }, [rolePaused, router]);
 
   // ── Load jobs for the route role ───────────────────────────────────────────
   useEffect(() => {
@@ -562,7 +572,7 @@ export default function JobDashboard({ role }: Props) {
           <RoleSwitcher role={role} onChange={switchRole} />
 
           <div className="dashboard-header-actions">
-            <span className="live-pill">
+            <span className="live-pill" data-owner-switch>
               <span className="status-dot" />
               Live
             </span>
