@@ -39,7 +39,7 @@ jobhunt-hub/
 │     └─ tracks.yml              # saves the paused role tracks (tracks.json)
 ├─ automation/
 │  ├─ run_source.py              # run a vendor repo with portal overrides, then export
-│  ├─ portal_scrapers.py         # direct Naukri/Foundit/Indeed/Shine/SimplyHired scrapers
+│  ├─ portal_scrapers.py         # direct Naukri/Foundit/Indeed/Shine/SimplyHired scrapers (+ IIBA, Wellfound, Cutshort)
 │  ├─ api_sources.py             # company career boards + keyless feeds
 │  ├─ export.py                  # SQLite → compact public JSON
 │  ├─ publish.py                 # merge artifacts + force-push the `data` branch
@@ -56,7 +56,8 @@ jobhunt-hub/
 │  ├─ data.json                  # Data Engineering profile
 │  ├─ uiux.json                  # UI/UX profile
 │  ├─ ba.json                    # Business Analyst profile (entry-level first)
-│  └─ sde.json                   # Software Development Engineer profile (3-8 years, 10 portals)
+│  ├─ sde.json                   # Software Development Engineer profile (3-8 years, 10 portals)
+│  └─ comms.json                 # Communications profile (4-10 years, Bengaluru + remote/hybrid)
 ├─ vendor/                       # cloned at runtime, not committed
 ├─ web/                          # Next.js 15 app (Vercel Root Directory)
 │  ├─ app/
@@ -126,7 +127,7 @@ on:
     inputs:
       role:
         type: choice
-        options: [all, genai, data, uiux, ba, sde]
+        options: [all, genai, data, uiux, ba, sde, comms]
         default: all
 ```
 
@@ -308,7 +309,7 @@ tracks → Run workflow**.
 
 ### 4.1 Role profiles
 
-Files: `profiles/genai.json`, `profiles/data.json`, `profiles/uiux.json`, `profiles/ba.json`, `profiles/sde.json`
+Files: `profiles/genai.json`, `profiles/data.json`, `profiles/uiux.json`, `profiles/ba.json`, `profiles/sde.json`, `profiles/comms.json`
 
 | Field | Meaning |
 |---|---|
@@ -332,6 +333,9 @@ Current values:
 | `data` | `playwright`, `linkedin`, `company_pages` | yes | Data Engineer, Big Data Engineer, PySpark Developer, Cloud Data Engineer |
 | `uiux` | `linkedin`, `company_pages` | no | Product Designer, UX Designer, UI Designer, Interaction Designer |
 | `ba` | `linkedin`, `company_pages` | no | Business Analyst, Data Analyst, Business Systems Analyst, Junior Business Analyst, Business Analyst Fresher, Junior Data Analyst |
+| `comms` | `company_pages`, `linkedin`, `naukri`, `indeed`, `foundit`, `shine`, `timesjobs`, `wellfound`, `glassdoor` | no | Internal, Corporate, External and Marketing Communications, Internal Communications Lead, Communications Specialist, Employee Communications, Communications Manager |
+
+`comms` has `skill_keywords` (the specialist and manager variants of those titles, People and Culture Communications, Executive Communications, Employer Branding, Public Relations), cities Bangalore, Remote, Hyderabad and Mumbai, `min_score: 18` and `max_days: 21`, and no `paused` flag: it is live by default. Its scoring and title rules are in ARCHITECTURE.md §4.2.3.
 
 `ba` also has `skill_keywords` (requirement gathering, BRD/FRD, user stories, GAP analysis, process mapping, UAT, SQL, Power BI, Tableau, JIRA/Confluence, Agile/Scrum) and four cities (Hyderabad, Bangalore, Pune, Mumbai). It uses `min_score: 18` and `max_days: 21`.
 
@@ -392,13 +396,16 @@ Direct, account-free scrapers. Each fetcher returns a list of normalized job dic
 
 | Portal | Transport | Request | Parsing |
 |---|---|---|---|
-| **Shine** | `requests` (HTTP) | `https://www.shine.com/job-search/<query>-jobs-in-<city>[-2]` | `article[itemprop="itemListElement"]`; title, company, location, posted text |
+| **Shine** | `requests` (HTTP) | `https://www.shine.com/job-search/<query>-jobs-in-<city>[-2]` | `article[itemprop="itemListElement"]`; title from `[itemprop="name"] a` (an `h2` since Shine's late-2026 layout, an `h3` before; the old `h3`-only selector returned 0 jobs for every role); location and experience from the meta items labelled by their `#result-card-icon-pin` / `-briefcase` icons (`_shine_meta`); company, posted text |
 | **Foundit** | `requests` (JSON API) | `GET https://www.foundit.in/middleware/jobsearch` with `query`, `locations`, `start=0/15`, `limit=15`, `sort=1` | `jobSearchResponse.data`; builds `/job/<jobId>` URLs; timestamps from `createdAt` |
 | **Naukri** | Playwright + real Chrome | `https://www.naukri.com/<query>-jobs-in-<city>` | `div.srp-jobtuple-wrapper`; `.title`, `.comp-name`, `.locWdth`, `.job-post-day` |
 | **Indeed** | `curl_cffi` first, Playwright fallback | desktop, mobile and SEO variants of `in.indeed.com` | `div.job_seen_beacon`; `h3.jobTitle a`; job key from `data-jk` or `?jk=` |
 | **SimplyHired** | `curl_cffi` through WARP | `https://www.simplyhired.co.in/search?q=...&l=...` | `div[data-testid="searchSerpJob"]` |
 | **IIBA Career Center** (BA only) | `requests` (HTTP) | `https://careercenter.iiba.org/jobs?keywords=...&location=India` | legacy `div.job-tile` hidden inputs, or v3 `div.job-card[data-job-id]` with `.job-title`, `.company-name`, `.meta-location` |
-| **Wellfound** (BA only) | `requests` (HTTP) | `https://wellfound.com/role/r/business-analyst` | `__NEXT_DATA__` Apollo state: `JobListingSearchResult` + `StartupResult`; India and unrestricted remote only |
+| **Wellfound** (BA, Communications) | `requests` (HTTP) | `WELLFOUND_ROLE_URLS`: `/role/r/business-analyst`; `/role/r/communications-manager` and `/role/r/public-relations-manager` | `__NEXT_DATA__` Apollo state: `JobListingSearchResult` + `StartupResult`; India and unrestricted remote only |
+| **Cutshort** (Communications only) | `requests` (HTTP) | `https://cutshort.io/jobs/<slug>-jobs` for `CUTSHORT_SLUGS` (internal-communications, corporate-communications, public-relations, marketing-communications, communications-manager) | `__NEXT_DATA__` → `dehydratedState.queries[].state.data.data.pageData.jobs` (50 per page, newest first): `headline`, `companyDetails.name`, `locations`, `remoteType` (`remote_only` → Remote, hybrid → "(Hybrid)"), `expRange` (board experience), `sanitizedComment` + `allSkills` (description), `jobFactSummary.postedDate`, else the MongoDB `_id` creation time. Older listings stay on the page; the max-days cutoff drops them |
+
+Instahyre is not scraped: its search API answers 503 and the site shows a Cloudflare bot challenge to automated browsers.
 
 #### Browser setup
 
@@ -436,15 +443,15 @@ Naukri, Shine and Foundit use the portal's posted date. Indeed and SimplyHired r
 
 ### 4.4 `api_sources.py` (company career boards and keyless extra sources)
 
-The main scrape disables this module with `--no-apis`. The workflow's "Fetch company career boards and keyless sources" step runs it afterwards: `--sources ats` for `genai`, `data` and `uiux`, every source for `ba` and `sde`. No source needs a key. It can be run locally for any role.
+The main scrape disables this module with `--no-apis`. The workflow's "Fetch company career boards and keyless sources" step runs it afterwards: `--sources ats` for `genai`, `data` and `uiux`, every source for `ba`, `sde` and `comms`. No source needs a key. It can be run locally for any role.
 
 | Source | Notes |
 |---|---|
 | Company ATS boards | Workday, Greenhouse, Lever, Ashby, SmartRecruiters; boards in `automation/companies.json` |
-| Remotive | Remote roles (BA, SDE) |
-| Himalayas | Remote roles (BA, SDE) |
-| Remote OK | Public remote jobs API (BA, SDE) |
-| We Work Remotely | Public RSS feed (BA, SDE) |
+| Remotive | Remote roles (BA, SDE, Communications) |
+| Himalayas | Remote roles (BA, SDE, Communications) |
+| Remote OK | Public remote jobs API (BA, SDE, Communications) |
+| We Work Remotely | Public RSS feed (BA, SDE, Communications) |
 
 All results go through `build_job()` with the strict location rule (every source lists jobs worldwide) and are merged by canonical URL.
 
@@ -482,7 +489,7 @@ Exports the vendor SQLite database to public JSON:
 - `ROLE_TITLE_TOKENS` and `ROLE_TITLE_EXCLUDE` in `api_sources.py`.
 - `title_relevant()` rejects obviously unrelated titles. For BA it is an allow-list (`BA_TITLE`): only Business Analyst (incl. Business Systems Analyst) and Data Analyst titles are kept; Product, Functional, Systems, Process and other analyst families are left out. Titles are normalised first (HTML entities and tags removed, whitespace collapsed), and BA words may be split by any run of spaces, hyphens or underscores (“Business-Analyst”).
 - Each track's own rule also drops: analyst titles from Data unless they name a data engineering role (“SQL Analyst”, “ETL Analyst” go; “Analyst I Data Engineering” stays), data entry (“Data-Entry Operator”), hardware design titles from UI/UX and SDE (“FPGA Design Engineer”, “Product Design Engineer”, unless a UI word is named: “Design Engineer - UI”), and UiPath and data-visualization titles from UI/UX.
-- `title_tracks()` resolves titles that several tracks would accept. A named specialised role goes to that track only (“ML Engineer” is GenAI, “Data Engineer” is Data, “UX Engineer”/“UI Developer” is UI/UX, never also SDE); a domain phrase without a named role (“Senior Engineer - Generative AI”) picks one specialised track and SDE keeps it too; plain “AI” or “data” moves nothing. GenAI and Data leave full-stack/frontend/backend titles to SDE unless they name their own role. Business/Data Analyst titles belong to BA only.
+- `title_tracks()` resolves titles that several tracks would accept. A named specialised role goes to that track only (“ML Engineer” is GenAI, “Data Engineer” is Data, “UX Engineer”/“UI Developer” is UI/UX, never also SDE); a domain phrase without a named role (“Senior Engineer - Generative AI”) picks one specialised track and SDE keeps it too; plain “AI” or “data” moves nothing. GenAI and Data leave full-stack/frontend/backend titles to SDE unless they name their own role. Business/Data Analyst titles belong to BA only. Communications titles (`COMMS_TITLE` minus `COMMS_TITLE_EXCLUDE`) belong to `comms` only, checked after BA: “Business Analyst - Communications” stays BA, “Communications Engineer” and “Communication Designer” never reach `comms`.
 - Collectors (`build_job()`, `export()`) call `title_relevant(role, title, resolve_overlap=True)` on the cleaned title they store, so a new job lands in one track. `clean_title()` removes HTML, splits a `|` title and drops hiring words, joiner/notice-period notes, locations, experience, work mode, salary and the company name: “Hiring | UX Designer” is stored as “UX Designer”, not “Hiring”.
 - `publish.py` (`drop_offrole`) re-applies `title_relevant()` to every published job, so a tightened rule also removes jobs carried over from earlier runs. It uses each track's own rule without the overlap step, so a job published under a track that now loses the overlap (an old “AI Engineer” copy in SDE) stays until it ages out instead of disappearing before the winning track has scraped it.
 - `looks_foreign()` rejects foreign-language/region titles.
@@ -682,6 +689,7 @@ python automation/publish.py \
 | `/jobs/uiux` | GET | UI/UX dashboard (pre-rendered) |
 | `/jobs/ba` | GET | Business Analyst dashboard (pre-rendered) |
 | `/jobs/sde` | GET | Software Development Engineer dashboard (pre-rendered) |
+| `/jobs/comms` | GET | Communications dashboard with the fan theme (pre-rendered) |
 | `/jobs/<unknown>` | GET | Redirect to `/` |
 | `/api/jobs?role=<role>` | GET | Return `RoleData` JSON |
 | `/api/jobs?role=<role>&fresh=1` | GET | Same, bypassing caches (only with a valid `x-refresh-token`) |
@@ -815,6 +823,7 @@ Each role is a real route: `/jobs/genai`, `/jobs/data`, `/jobs/uiux`, `/jobs/ba`
 - `prefers-reduced-motion: reduce`, WebGL failure, model failure or a 12-second load timeout render `StaticIntro`: the same wide scene poster, a four-second `HI.` beat first, then the identical destinations. It never shows the greeting and role cards together.
 - Role routes are pre-rendered via `generateStaticParams`; unknown slugs redirect to `/`.
 - Listing page order: the sticky header with the role switcher, then the **updates ticker**, outside the header so it stays at the top of the page and scrolls away (when the data was published, the role's job and company counts and its top match, then the jobs with `is_new`, best first, each linking to its posting; it pauses under the pointer); the **hero** (title, lede, four figures set as type, Explore / Change destination) beside the role's **gate**, drawn in CSS in the role colour and turning slowly; the **overview** row with the **Best match right now** tile (the first job of the role's default order, unfiltered, as a solid tile in the role colour) beside **How the top match scores** (a tilted, turning radar of that job's `score_parts`, then the role's jobs by match band); the filters, which scroll with the page; the job grid; the pager; the info cards. The role's colour runs down both edges of the page as a thin fixed light that breathes slowly (`.edge-light`).
+- `/jobs/comms` replaces the hero with `RcbStadium` (ARCHITECTURE.md §4.5.2): an LED scoreboard (ticker with the per-scrape greeting from `lib/greetings.ts`, then open jobs, companies, remote/hybrid, last scrape in IST) over a canvas night at the M. Chinnaswamy Stadium with a floodlights switch (`role="switch"`, kept in `localStorage` `jobhunt.rcb.floodlights`), a venue caption, “See today's line-up”, “Hit a six” and “Change destination”. The dashboard root carries `.theme-rcb` and `data-floodlights="on|off"`; cards get a seam corner, a gold score ring (`--score` on the card), turf stripes and a running red-gold border on hover. A fan-made note sits under the jobs. The header's brand subline reads “COMMUNICATIONS · ADITYA'S END”.
 - Dashboard filters: search, city, source, experience bucket, minimum score, date range, sort.
 - Job grid: 8 cards per page, 4 columns at 1200px and wider, 2 below, 1 at 640px and narrower.
 - Job card: the company as a wordmark in a colour of its own (`companyHue()` in `web/lib/utils.ts`: FNV-1a hash of the name, so the same company always gets the same hue; the text tone is lightened until it reads at 4.5:1 on the card) with a soft bloom of that colour in the corner, the score in white with its tier word (Excellent, Strong, Good, Fair, Low) and a New chip in the company colour under it, title, `city · experience`, two-line snippet, `source · <relative date>`, Apply. Apply is outlined and fills with the company colour when the card or the button is under the pointer or the button has focus, with near-black or white text, whichever reads better on that fill. Chosen from five ideas the owner reviewed (kept locally): the Wordmark card with the Company-hue Apply.

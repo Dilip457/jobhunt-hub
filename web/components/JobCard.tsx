@@ -121,6 +121,7 @@ export default function JobCard({ job, role, showScore, accent, index = 0 }: Pro
           "--hue": hue.color,
           "--hue-ink": hue.ink,
           "--hue-text": hue.text,
+          "--score": Math.round(job.score),
         } as CSSProperties
       }
       tabIndex={0}

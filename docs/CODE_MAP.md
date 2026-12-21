@@ -33,11 +33,11 @@ artifacts/<role>.json
 automation/publish.py
   └─ merge_payloads() → force-push orphan data branch
         ↓
-data branch: genai.json · data.json · uiux.json · ba.json · sde.json · manifest.json · vercel.json
+data branch: genai.json · data.json · uiux.json · ba.json · sde.json · comms.json · manifest.json · vercel.json
         ↓
 web/lib/github.ts → web/lib/service.ts → web/app/api/jobs/route.ts
         ↓
-web/components/JobDashboard.tsx → UpdatesTicker.tsx, HeroGate.tsx, StatsBar.tsx, BestMatch.tsx, MatchSignal.tsx, JobCard.tsx
+web/components/JobDashboard.tsx → UpdatesTicker.tsx, HeroGate.tsx (RcbStadium.tsx for comms), StatsBar.tsx, BestMatch.tsx, MatchSignal.tsx, JobCard.tsx
 ```
 
 ### B. Direct portal and API/ATS jobs
@@ -45,6 +45,7 @@ web/components/JobDashboard.tsx → UpdatesTicker.tsx, HeroGate.tsx, StatsBar.ts
 ```text
 automation/portal_scrapers.py
   ├─ Shine · Foundit · Naukri · Indeed · SimplyHired
+  ├─ IIBA (ba) · Wellfound (ba, comms) · Cutshort (comms)
   └─ uses api_sources.build_job()
         ↓
 automation/api_sources.py
@@ -138,19 +139,20 @@ jobhunt-hub/
 │  │  ├─ layout.tsx              # fonts, metadata, favicon, GLB preload
 │  │  ├─ page.tsx                # /
 │  │  ├─ globals.css             # all visual styling and responsive layout
-│  │  ├─ jobs/[role]/page.tsx    # /jobs/genai|data|uiux|ba|sde
+│  │  ├─ jobs/[role]/page.tsx    # /jobs/genai|data|uiux|ba|sde|comms
 │  │  └─ api/{jobs,refresh,status,tracks}/route.ts
 │  ├─ components/
 │  │  ├─ IntroPage.tsx            # dynamic loader for the cinematic
 │  │  ├─ IntroBoot.tsx            # clean first paint / loading screen
 │  │  ├─ CinematicIntro.tsx       # Three.js scene, phases, camera, walk
 │  │  ├─ StaticIntro.tsx          # reduced-motion / WebGL fallback
-│  │  ├─ RoleDestinations.tsx     # five accessible role cards
+│  │  ├─ RoleDestinations.tsx     # accessible role cards (live tracks only)
 │  │  ├─ JobDashboard.tsx         # dashboard state, filters, refresh polling
 │  │  ├─ Filters.tsx              # search/city/source/score/experience/date/sort
 │  │  ├─ JobCard.tsx              # one job card: company wordmark in its own colour; role light, then it turns over to its back; click to turn
 │  │  ├─ UpdatesTicker.tsx        # strip below the header, scrolls away: new since the last scrape
 │  │  ├─ HeroGate.tsx             # the destination gate beside the title, in CSS
+│  │  ├─ RcbStadium.tsx           # comms only: LED scoreboard + Chinnaswamy canvas, floodlights switch, greeting, six
 │  │  ├─ BestMatch.tsx            # the role's top job as a solid tile
 │  │  ├─ MatchSignal.tsx          # radar of the top job's score parts + match bands
 │  │  ├─ StatsBar.tsx             # job/company/source/updated figures, set as type
@@ -180,8 +182,9 @@ jobhunt-hub/
 │  │  ├─ fallback.ts              # seed JSON fallback
 │  │  ├─ rank.ts                  # role order, top match, score axes, match bands
 │  │  ├─ estimate.ts              # browser copy of the scraper's score parts
+│  │  ├─ greetings.ts             # comms: Aditya's greeting per scrape (hash of generated_at)
 │  │  └─ utils.ts                 # score tiers, dates, filters, labels, company colour (companyHue), safe links (safeHttpUrl, jobHref)
-│  ├─ tests/                      # node:test suites: rank, companyHue, filters, refresh, refreshLockout, renderQuality, security, sound
+│  ├─ tests/                      # node:test suites: rank, companyHue, filters, greetings, refresh, refreshLockout, renderQuality, security, shortcuts, sound, tracks
 │  ├─ data/                       # committed seed JSON
 │  ├─ public/                     # Next Step favicon set (favicon.svg + PNG/ICO renders), manifest.json
 │  ├─ public/models/student/      # GLB, scene/portrait posters, attribution
@@ -240,6 +243,8 @@ jobhunt-hub/
 | Dashboard controller | `web/components/JobDashboard.tsx` | `JobDashboard`, `PAGE_SIZE`, `triggerRefresh`, `switchRole`, `resetFilters`, `filtered`, `shownJobs` | Route data, filters, URL sync, pagination, role switch, refresh state |
 | Filters UI | `web/components/Filters.tsx` | `Filters` | Search, city, experience, source, match floor, posted range, sort, score visibility, reset |
 | Job card | `web/components/JobCard.tsx` | `JobCard`, `FLIP_MS` | Front: company wordmark in its own colour (`companyHue`) with a corner bloom, score in white with tier word and a New chip under it, title, city · experience, snippet, source · date, Apply (outlined, fills with the company colour on hover). Back: the listing's words, the score's parts as bars (`matchAxes()`), company · city, Apply. Lights in the role colour where the pointer lands and turns over after 1.2 s (hover-capable pointers, motion not reduced); a click, tap, Enter or Space anywhere but Apply turns it over or back |
+| Comms fan theme | `web/components/RcbStadium.tsx` | `RcbStadium`, `useFloodlights`, `drawScene`, `buildScene` | `/jobs/comms` hero: LED scoreboard (greeting ticker, open jobs, companies, remote/hybrid, last scrape IST) over a canvas M. Chinnaswamy Stadium; floodlights switch (towers power up in turn / moonlit night, covers, fireflies), venue caption, six into the greeting on a new scrape. Styles: `.theme-rcb` / `.rcb-*` in `globals.css` |
+| Comms greeting | `web/lib/greetings.ts` | `GREETINGS`, `pickGreeting`, `greetingIndex` | 20 lines for Aditya; FNV-1a of `generated_at` picks one per scrape; never repeats the last line this browser saw |
 | Updates ticker | `web/components/UpdatesTicker.tsx` | `UpdatesTicker`, `SHOWN` | Strip just below the sticky header, outside it, so it scrolls away with the page: updated-when, job and company counts, top match, then the new-since-last-scrape jobs; pauses on hover, static when motion is reduced |
 | Hero gate | `web/components/HeroGate.tsx` | `HeroGate` | The role's gate beside the title, CSS only |
 | Best match | `web/components/BestMatch.tsx` | `BestMatch` | The top job of the role's default order as a solid tile linking to the posting |
@@ -433,6 +438,7 @@ The profiles are **hardcoded structured dictionaries** in the external scraper r
 | UI/UX | `Dilip457/UI-UX-Job_Hunt` | `config.py` → `RESUME_PROFILE` | `scoring_engine.py` → `ScoringEngine` | 4.0 |
 | Business Analyst | `Dilip457/UI-UX-Job_Hunt` (patched by `run_source.py`) | `run_source.py` → `BA_RESUME_PROFILE` | `run_source.py` → `_patch_ba_scoring` | 1 (fresher/1–3 yr target) |
 | SDE | `Dilip457/UI-UX-Job_Hunt` (patched by `run_source.py`) | `run_source.py` → `SDE_RESUME_PROFILE` | `run_source.py` → `_patch_sde_scoring` | 4 (3–8 yr band target) |
+| Communications | `Dilip457/UI-UX-Job_Hunt` (patched by `run_source.py`) | `run_source.py` → `COMMS_RESUME_PROFILE` (generic, no personal details) | `run_source.py` → `_patch_comms_scoring` | 6 (4–10 yr band target) |
 
 Linked files:
 
@@ -444,6 +450,7 @@ Linked files:
 - UI/UX scoring: <https://github.com/Dilip457/UI-UX-Job_Hunt/blob/main/scoring_engine.py>
 - Business Analyst: `automation/run_source.py` → `BA_RESUME_PROFILE`, `_patch_ba_scoring`, `_patch_sources`
 - SDE: `automation/run_source.py` → `SDE_RESUME_PROFILE`, `_patch_sde_scoring`, `_patch_sources`, `SDE_EXPERIENCE_BAND`
+- Communications: `automation/run_source.py` → `COMMS_RESUME_PROFILE`, `_patch_comms_scoring`, `COMMS_EXPERIENCE_BAND`; `automation/api_sources.py` → `COMMS_TITLE`, `COMMS_TITLE_EXCLUDE`, `comms_band_adjust`, `comms_fit_adjust` (product company / remote-hybrid); `automation/export.py` → `comms_score`; `automation/portal_scrapers.py` → `fetch_cutshort`; tests: `tests/test_comms.py`
 
 These are different preloaded profiles, one per role track. They are **not** the current visitor's resume.
 
