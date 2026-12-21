@@ -129,10 +129,12 @@ The workflow has four job groups:
 
 | Job | Purpose | Timeout | Parallelism |
 |---|---|---|---|
-| `prepare` | Build the role matrix (`genai`, `data`, `uiux`, `ba`, `sde`) | 5 min | one job |
+| `prepare` | Read `tracks.json` from the `data` branch and build the matrix of **live** roles (paused tracks get no runner; today `genai`, `data`, `ba`) | 5 min | one job |
 | `scrape` | Run the vendor pipeline + direct portal scrapers per role | 75 min per role | **all roles at once** (`max-parallel: 5`) |
 | `warp` | Run Indeed SEO + SimplyHired through Cloudflare WARP | 12 min per role | **all roles at once**, `continue-on-error` |
 | `publish` | Merge artifacts and force-push the `data` branch | 10 min | one job, `if: always()`; the only job with `contents: write` |
+
+When every requested role is paused, `prepare` outputs `has_roles=false` and `scrape`, `warp` and `publish` are skipped, so the run costs one small job (section 9.1).
 
 The `scrape` and `warp` groups both depend only on `prepare`, so GitHub may run them concurrently. Within each group every role is its own job on its own runner with its own vendor checkout, so the matrix runs them all in parallel — the run costs the *slowest* role rather than the sum. Both groups used to be `max-parallel: 1`, which serialised them.
 
@@ -240,7 +242,8 @@ The publisher is deliberately conservative:
 - It keeps the **earliest `first_seen`** per job.
 - It drops jobs older than **21 days**.
 - It re-checks every job title against the current role rules (`title_relevant`), including carried-over jobs.
-- If a role produced no fresh jobs, it keeps the previous JSON.
+- If a role produced no fresh jobs, it keeps the previous JSON (status `paused` instead of `kept-previous` when the owner paused that track, with no warning).
+- It copies `tracks.json` (the paused role tracks) into the rebuilt branch.
 - It writes one orphan commit and force-pushes it to `data`.
 
 ### 4.4 Vercel — Next.js app
@@ -255,6 +258,8 @@ The `web/` directory is a Next.js 16 app deployed with **Root Directory = `web`*
 - `/api/jobs` reads a role's JSON from the `data` branch.
 - `/api/refresh` dispatches the GitHub Actions workflow.
 - `/api/status` reports the latest workflow run for the role.
+- `/api/tracks` reports the paused role tracks (public, cached 30 s) and, with the refresh password, saves new ones by dispatching `tracks.yml` (section 9.1).
+- Paused tracks are hidden everywhere a role is listed: the intro gates (the live ones re-centre on the same arc), the role cards and the dashboard tabs; a paused `/jobs/<role>` goes back to `/`.
 - The browser never talks to GitHub directly; all GitHub access is server-side.
 
 ### 4.5 Front-end experience and graceful degradation
@@ -385,7 +390,7 @@ and edge lights hold, the light is off, and a click turns the card with no trans
 
 Vercel uses a fine-grained PAT with:
 
-- **Actions: read and write** — dispatch the workflow, read run status.
+- **Actions: read and write** — dispatch the workflows (`scrape.yml`, and `tracks.yml` for the role-track switch), read run status.
 - **Contents: read** — read JSON from the `data` branch.
 
 The token is stored only in Vercel environment variables and is never sent to the browser.
@@ -396,7 +401,7 @@ The token is stored only in Vercel environment variables and is never sent to th
 
 ```text
 main
-├─ .github/workflows/scrape.yml
+├─ .github/workflows/scrape.yml, tracks.yml
 ├─ automation/
 ├─ profiles/
 ├─ web/
@@ -407,7 +412,9 @@ data  (orphan, single commit, force-pushed every run)
 ├─ data.json
 ├─ uiux.json
 ├─ ba.json
+├─ sde.json
 ├─ manifest.json
+├─ tracks.json   ← paused role tracks (the owner's switch); carried over by every publish
 └─ vercel.json   ← tells Vercel not to deploy this branch
 ```
 
@@ -524,6 +531,7 @@ Browser
 | `fresh` | Fresh jobs existed and there was no previous file |
 | `merged` | Fresh jobs were merged with previous data |
 | `kept-previous` | No usable fresh jobs; previous JSON was kept, minus jobs past the retention window (unseen-days pruning is skipped because a failed scrape says nothing about which jobs closed) |
+| `paused` | The owner paused this track, so it was not scraped; previous JSON kept as for `kept-previous`, without a warning |
 | `missing` | No fresh or previous data for this role |
 
 The status is written to `manifest.json` for diagnostics.
@@ -629,6 +637,46 @@ Hiding the button is a UX guard, not authentication. `REFRESH_TOKEN` is the acce
 short password from being brute-forced. The lockout counters live in the server instance's
 memory, so they are best effort; the cooldown and one-run-per-role concurrency still bound use.
 
+A refresh for a paused role answers `409 { code: "track_paused" }`: it would start a run with
+no runner.
+
+### 9.1 Role-track switch (pause / resume)
+
+The owner can switch any role track off to save GitHub Actions minutes, and on again later.
+UI/UX and SDE are off by default (`"paused": true` in their profiles).
+
+```mermaid
+sequenceDiagram
+    participant Owner
+    participant UI as Site (TrackSwitch)
+    participant API as POST /api/tracks
+    participant GH as GitHub Actions
+    participant Data as data branch
+
+    Owner->>UI: Alt+Shift+T (or 5 taps on the logo / Live label)
+    UI->>API: { paused: [...] } + x-refresh-token
+    API->>API: origin, password, lockout
+    API->>GH: dispatch tracks.yml (paused = "uiux,sde" | "none")
+    API-->>UI: 202, the browser shows the change at once
+    GH->>Data: tracks.py set → tracks.json (force-with-lease)
+    Note over Data: scrape.yml prepare reads it; matrix.py skips paused roles
+```
+
+- **State:** `tracks.json` on the `data` branch (`{"paused": [...], "updated_at": ...}`). A
+  missing or malformed file means the profile defaults, in Python (`automation/tracks.py`)
+  and in the site (`web/lib/tracks.ts`) alike, so the two never disagree.
+- **Why a workflow writes it:** the site's token has Actions: write but only Contents: read.
+  Dispatching `tracks.yml` needs nothing more, and that workflow's own `GITHUB_TOKEN`
+  (`contents: write` in that one job) writes the file.
+- **Effect on runs:** `matrix.py` leaves paused roles out of every run — scheduled, "all" or a
+  named role. Their previous JSON stays published with status `paused`.
+- **Effect on the site:** `/api/tracks` is read once per page (CDN 30 s, server cache 30 s,
+  last good value kept if GitHub fails). The first paint uses the defaults, so the common case
+  does not flicker. After a save, the owner's browser keeps the new state for up to 10
+  minutes until the server agrees.
+- **Guards:** the same origin check, password, delay and lockout as refresh. The POST accepts
+  only known role slugs; `tracks.yml` re-checks the input with a pattern before using it.
+
 ---
 
 ## 10. Failure handling
@@ -717,6 +765,7 @@ No paid domain, database, proxy, or API subscription is required for the core fl
 | **Cinematic intro as progressive enhancement** | A strong first impression without blocking reduced-motion, low-end or keyboard users |
 | **Stylized CC0 rigged guide** | A real rigged character for the cinematic while keeping the asset license and prototype limits honest |
 | **Vercel skip for `data`** | The JSON-only branch has no `web/` app to build |
+| **Role-track switch through a workflow** | Pauses unused tracks without a code change, a redeploy or a broader token: the site dispatches `tracks.yml`, which writes `tracks.json` |
 
 ---
 

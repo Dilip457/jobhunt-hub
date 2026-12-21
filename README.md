@@ -2,6 +2,8 @@
 
 A public, daily-updated job portal for five role tracks — **GenAI**, **Data Engineering**, **UI/UX**, **Business Analyst** and **Software Development Engineer (SDE)** — built from existing Python scrapers.
 
+> **UI/UX and SDE are paused** (since 2026-12-21): they are not scraped and their gates, cards and tabs are hidden. The owner turns any track on or off with a hidden switch — see [Pause or resume a role track](#pause-or-resume-a-role-track).
+
 **Live:** <https://jobhunt-hub-web.vercel.app>
 
 - **UI:** Next.js on Vercel
@@ -57,6 +59,7 @@ The scraper never runs on Vercel. Vercel only serves the UI and small API routes
 ```
 jobhunt-hub/
 ├─ .github/workflows/scrape.yml   # cron + manual dispatch + publish
+├─ .github/workflows/tracks.yml   # saves the paused role tracks (the hidden switch)
 ├─ .github/workflows/ci.yml       # tests, lint, typecheck, build on every PR
 ├─ tests/                         # pytest: export, scoring, publish merge, roles
 ├─ automation/
@@ -69,6 +72,7 @@ jobhunt-hub/
 │  ├─ publish.py                  # rebuild the orphan `data` branch (merges)
 │  ├─ matrix.py                   # workflow matrix helper
 │  ├─ roles.py                    # role list + vendor repos, read from profiles/
+│  ├─ tracks.py                   # paused role tracks: read / write tracks.json
 │  ├─ agent.py                    # OPTIONAL local PC agent (residential IP)
 │  ├─ install-agent.ps1           # optional PC setup + scheduled task
 │  └─ run-agent.ps1               # optional Task Scheduler entry point
@@ -393,6 +397,8 @@ If a role's scrape fails or returns zero jobs, the publisher **keeps the previou
 
 The push uses `--force-with-lease`, so if the PC agent and a cloud run publish at the same time, the second one re-reads the data and merges again instead of overwriting.
 
+The branch also holds `tracks.json`, the paused role tracks (see below). The publisher copies it into every rebuild; a paused role keeps its previous JSON with the status `paused` and no "no fresh data" warning.
+
 ---
 
 ## Refresh flow
@@ -435,6 +441,23 @@ Hiding the control is a UX guard, not an authentication boundary. `REFRESH_TOKEN
 real access control (production refuses refresh without it) and the wrong-password lockout
 stops it being guessed; the cooldown and one-run-per-role concurrency limit only bound
 repeated use.
+
+---
+
+## Pause or resume a role track
+
+A **paused** track costs nothing: the daily workflow gives it no runner, and the site hides its 3D gate, its card on the home page and its tab on the dashboards (the remaining gates close up around the centre). Old links to `/jobs/<role>` go back to the home page. Its last published jobs stay on the `data` branch, so turning it back on brings the dashboard back straight away; the next daily run refreshes it.
+
+**UI/UX and SDE are paused by default** (`"paused": true` in `profiles/uiux.json` and `profiles/sde.json`, mirrored by `pausedByDefault` in `web/lib/roles.ts`). Those defaults apply only until the switch is first saved.
+
+The switch is the owner's only, and nothing on the page shows it:
+
+1. Open the site. Press **`Alt` + `Shift` + `T`** — or, on a phone, tap the **JOBHUNT logo** on the home page (or the **Live** label on a jobs page) **5 times quickly**.
+2. Flip the tracks on or off, enter the refresh password (the same `REFRESH_TOKEN` as refresh; a remembered one is filled in) and press **Save**.
+3. Your browser shows the change at once. `POST /api/tracks` (same origin check, password and lockout as refresh) dispatches `.github/workflows/tracks.yml`, which writes `tracks.json` on the `data` branch in about a minute; everyone else sees it after that.
+4. From the next scrape on, `automation/matrix.py` reads `tracks.json` and skips paused roles — for the 03:00 IST run, a manual "all" run and a run that names a paused role. Refresh (`Alt+Shift+R`) for a paused role answers `409`.
+
+No new token permission is needed: dispatching `tracks.yml` uses the same **Actions: write** as refresh, and the workflow's own `GITHUB_TOKEN` writes the file. Without the site, run **Actions → Role tracks → Run workflow** with `paused` = `uiux,sde`, or `none` to turn every track on.
 
 ---
 

@@ -2,6 +2,7 @@
   "role": "sde",
   "label": "Software Development Engineer",
   "repo": "Dilip457/UI-UX-Job_Hunt",
+  "paused": true,
   "db": "jobs.db",
   "sources": [
     "company_pages",

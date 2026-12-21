@@ -8,6 +8,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { getRole } from "@/lib/roles";
 import type { RoleSlug } from "@/lib/types";
 import { prefetchRole } from "@/lib/prefetch";
+import { useTracks } from "@/lib/useTracks";
 import { createQualityGovernor } from "@/lib/renderQuality";
 import { createStepDetector, stepThresholds, type StepDetector } from "@/lib/footsteps";
 import { playSound, useSoundEnabled } from "@/lib/sound";
@@ -51,6 +52,29 @@ const GATE_POSITIONS: Record<RoleSlug, THREE.Vector3> = {
   ba: new THREE.Vector3(2.75, 0, -9.6),
   sde: new THREE.Vector3(5.5, 0, -9.15),
 };
+
+// Gates the owner has paused (lib/useTracks.ts) are hidden and the rest close
+// up around the centre on the same arc and spacing, so three live tracks read
+// as a deliberate row rather than five with gaps.
+const GATE_SPACING = 2.75;
+const GATE_ARC_DEPTH = 0.6;
+const GATE_ARC_HALF_WIDTH = 5.5;
+const GATE_ARC_Z = -9.75;
+
+function layoutGates(active: readonly RoleSlug[]): Record<RoleSlug, THREE.Vector3> {
+  const positions = Object.fromEntries(
+    (Object.keys(GATE_POSITIONS) as RoleSlug[]).map((role) => [role, GATE_POSITIONS[role].clone()]),
+  ) as Record<RoleSlug, THREE.Vector3>;
+  const live = (Object.keys(GATE_POSITIONS) as RoleSlug[]).filter((role) => active.includes(role));
+  // All five live: keep the hand-placed arc exactly as it was.
+  if (live.length === 0 || live.length === Object.keys(GATE_POSITIONS).length) return positions;
+  live.forEach((role, index) => {
+    const x = (index - (live.length - 1) / 2) * GATE_SPACING;
+    const z = GATE_ARC_Z + GATE_ARC_DEPTH * (x / GATE_ARC_HALF_WIDTH) ** 2;
+    positions[role].set(x, 0, z);
+  });
+  return positions;
+}
 
 const GATE_COLORS: Record<RoleSlug, number> = {
   genai: 0xff304f,
@@ -699,6 +723,18 @@ export default function CinematicIntro({ onComplete }: Props) {
   const [autoRotate, setAutoRotate] = useState(false);
   const autoRotateRef = useRef(false);
   const soundOn = useSoundEnabled();
+  const { paused } = useTracks();
+  const liveRoles = (Object.keys(GATE_POSITIONS) as RoleSlug[]).filter((role) => !paused.includes(role));
+  const liveKey = liveRoles.join(",");
+  // Read by the render loop every frame, so a late /api/tracks answer moves
+  // the gates without rebuilding the scene.
+  const liveRolesRef = useRef<Set<RoleSlug>>(new Set(liveRoles));
+  const gatePositionsRef = useRef<Record<RoleSlug, THREE.Vector3>>(layoutGates(liveRoles));
+  useEffect(() => {
+    const live = liveKey ? (liveKey.split(",") as RoleSlug[]) : [];
+    liveRolesRef.current = new Set(live);
+    gatePositionsRef.current = layoutGates(live);
+  }, [liveKey]);
 
   useEffect(() => {
     autoRotateRef.current = autoRotate;
@@ -1011,7 +1047,7 @@ export default function CinematicIntro({ onComplete }: Props) {
       const gateRoles = Object.keys(GATE_POSITIONS) as RoleSlug[];
 
       function addGate(role: RoleSlug) {
-        const position = GATE_POSITIONS[role];
+        const position = gatePositionsRef.current[role];
         const color = GATE_COLORS[role];
         const group = new THREE.Group();
         group.position.copy(position);
@@ -1514,7 +1550,7 @@ export default function CinematicIntro({ onComplete }: Props) {
           character.position.set(0, GROUND_Y, SELECTOR_Z);
           state.walkBlend = 0;
         } else if (next === "transition") {
-          const destination = state.selected ? GATE_POSITIONS[state.selected] : GATE_POSITIONS.data;
+          const destination = gatePositionsRef.current[state.selected ?? "data"];
           character.position.set(destination.x, DAIS_TOP, destination.z);
           state.walkBlend = 0;
         }
@@ -1553,7 +1589,7 @@ export default function CinematicIntro({ onComplete }: Props) {
             character.rotation.y = lerpAngle(Math.PI, faceCameraAngle, settle);
           }
         } else if (state.phase === "departing") {
-          const destination = state.selected ? GATE_POSITIONS[state.selected] : GATE_POSITIONS.data;
+          const destination = gatePositionsRef.current[state.selected ?? "data"];
           const distance = Math.hypot(destination.x, destination.z - SELECTOR_Z);
           const travel = travelProfile(phaseTime, distance);
           const ratio = distance > 0 ? travel.covered / distance : 1;
@@ -1573,7 +1609,7 @@ export default function CinematicIntro({ onComplete }: Props) {
           character.position.set(0, GROUND_Y, SELECTOR_Z);
           character.rotation.y = faceCameraAngle;
         } else if (state.phase === "transition") {
-          const destination = state.selected ? GATE_POSITIONS[state.selected] : GATE_POSITIONS.data;
+          const destination = gatePositionsRef.current[state.selected ?? "data"];
           character.position.set(destination.x, DAIS_TOP, destination.z);
           const targetAngle = Math.atan2(destination.x, destination.z - SELECTOR_Z);
           character.rotation.y = dampAngle(character.rotation.y, targetAngle, dt, 7);
@@ -1632,7 +1668,8 @@ export default function CinematicIntro({ onComplete }: Props) {
           // The opening portrait belongs to the character. The destinations
           // appear with the pullback and ease up to full size instead of
           // popping into the close-up at full scale.
-          gate.group.visible = state.phase !== "greeting";
+          gate.group.visible = state.phase !== "greeting" && liveRolesRef.current.has(gate.role);
+          gate.group.position.copy(gatePositionsRef.current[gate.role]);
           const revealIn =
             state.phase === "reveal"
               ? 0.72 + 0.28 * smoothstep(clamp(phaseTime / 0.8))
@@ -1699,7 +1736,7 @@ export default function CinematicIntro({ onComplete }: Props) {
           desiredPosition.y += Math.sin(time * 0.3) * 0.012;
           desiredLook.copy(selectorLook);
         } else if (state.phase === "departing" || state.phase === "transition") {
-          const destination = state.selected ? GATE_POSITIONS[state.selected] : GATE_POSITIONS.data;
+          const destination = gatePositionsRef.current[state.selected ?? "data"];
           const distance = Math.hypot(destination.x, destination.z - SELECTOR_Z);
           const departSeconds = travelDuration(distance) + 0.2;
           const progress = easeInOutCubic(clamp(phaseTime / departSeconds));
@@ -1855,7 +1892,7 @@ export default function CinematicIntro({ onComplete }: Props) {
       setSelected(role);
       setPhase("departing");
       controllerRef.current?.walkTo(role);
-      const destination = GATE_POSITIONS[role];
+      const destination = gatePositionsRef.current[role];
       const distance = Math.hypot(destination.x, destination.z - SELECTOR_Z);
       const departSeconds = travelDuration(distance) + 0.24;
       schedule(departSeconds * 1000, () => setPhase("transition"));
@@ -1892,7 +1929,7 @@ export default function CinematicIntro({ onComplete }: Props) {
       <div className="intro-ambient intro-ambient-blue" aria-hidden />
 
       <header className="intro-topbar">
-        <span className="brand-lockup">
+        <span className="brand-lockup" data-owner-switch>
           <BrandMark />
           <span className="brand-copy">
             <strong>JOBHUNT</strong>
@@ -1900,7 +1937,7 @@ export default function CinematicIntro({ onComplete }: Props) {
           </span>
         </span>
         <div className="intro-top-actions">
-          <span className="intro-status">
+          <span className="intro-status" data-owner-switch>
             <span className="status-dot" />
             Live job data
           </span>

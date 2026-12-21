@@ -87,13 +87,13 @@ def test_scrape_runs_queue_per_role():
 
 
 def test_every_job_has_a_timeout():
-    for name in ("scrape.yml", "experience-probe.yml"):
+    for name in ("scrape.yml", "experience-probe.yml", "tracks.yml"):
         for job, body in jobs(read(name)).items():
             assert re.search(r"^    timeout-minutes: \d+$", body, re.M), f"{name}: {job}"
 
 
 def test_run_scripts_never_interpolate_dispatch_inputs():
-    for name in ("scrape.yml", "experience-probe.yml"):
+    for name in ("scrape.yml", "experience-probe.yml", "tracks.yml"):
         for block in run_blocks(read(name)):
             assert not re.search(r"\$\{\{[^}]*\b(inputs|github\.event)\.", block), (name, block)
 
@@ -110,6 +110,24 @@ def test_probe_limit_is_a_validated_number():
     assert re.search(r"^        type: number$", limit, re.M)
     assert "LIMIT: ${{ inputs.limit }}" in text
     assert '[[ "$LIMIT" =~ ^[1-9][0-9]{0,2}$ ]]' in text
+
+
+def test_tracks_workflow_writes_only_in_its_job_and_checks_its_input():
+    text = read("tracks.yml")
+    top = text.split("\njobs:\n", 1)[0]
+    assert re.search(r"^permissions:\n  contents: read$", top, re.M)
+    assert set(jobs(text)) == {"save"}
+    assert re.search(r"^    permissions:\n      contents: write$", jobs(text)["save"], re.M)
+    assert "PAUSED: ${{ inputs.paused }}" in text
+    assert '[[ ! "$PAUSED" =~ ^(none|[a-z]+(,[a-z]+)*)$ ]]' in text
+    assert "secrets." not in text
+
+
+def test_paused_roles_skip_the_scrape_jobs():
+    by_job = jobs(read("scrape.yml"))
+    assert "--tracks tracks.json" in by_job["prepare"]
+    for name in ("scrape", "warp", "publish"):
+        assert re.search(r"^    if: .*needs\.prepare\.outputs\.has_roles == 'true'$", by_job[name], re.M), name
 
 
 def test_run_block_helper_finds_interpolation():

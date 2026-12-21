@@ -30,6 +30,7 @@ export const ROLES: RoleMeta[] = [
     accent: "#FFFFFF",
     accentSoft: "rgba(255, 255, 255, 0.12)",
     blurb: "Product design, UX research and interaction design roles.",
+    pausedByDefault: true,
   },
   {
     slug: "ba",
@@ -52,10 +53,14 @@ export const ROLES: RoleMeta[] = [
     accentSoft: "rgba(34, 197, 94, 0.16)",
     blurb:
       "Software engineering roles — backend, full-stack, API and cloud — ranked by match to a .NET, Python, React and Azure profile.",
+    pausedByDefault: true,
   },
 ];
 
 export const DEFAULT_ROLE: RoleSlug = "genai";
+
+/** Paused before the owner's switch has saved anything (see lib/tracks.ts). */
+export const DEFAULT_PAUSED: RoleSlug[] = ROLES.filter((role) => role.pausedByDefault).map((role) => role.slug);
 
 export function getRole(slug: RoleSlug): RoleMeta {
   return ROLES.find((r) => r.slug === slug) ?? ROLES[0];

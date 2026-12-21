@@ -1,8 +1,9 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { ROLES } from "@/lib/roles";
+import { activeRoles } from "@/lib/tracks";
 import type { RoleSlug } from "@/lib/types";
+import { useTracks } from "@/lib/useTracks";
 import { ArrowRightIcon } from "./Icons";
 
 interface Props {
@@ -12,9 +13,13 @@ interface Props {
 }
 
 export default function RoleDestinations({ onSelect, selected = null, disabled = false }: Props) {
+  // Paused tracks (the owner's hidden switch) get no card.
+  const { paused } = useTracks();
+  const roles = activeRoles(paused);
   return (
-    <div className="destination-grid">
-      {ROLES.map((role, index) => {
+    <div className="destination-grid" data-count={roles.length}>
+      {roles.length === 0 ? <p className="destination-empty">No role tracks are live right now.</p> : null}
+      {roles.map((role, index) => {
         const isSelected = selected === role.slug;
         return (
           <button

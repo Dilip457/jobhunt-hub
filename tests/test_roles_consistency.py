@@ -4,7 +4,7 @@ import os
 import re
 
 import matrix
-from roles import REPOS, ROLES
+from roles import DEFAULT_PAUSED, REPOS, ROLES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -44,3 +44,21 @@ def test_workflow_dispatch_choices_match():
     probe = read(".github", "workflows", "experience-probe.yml")
     block = probe.split("options:", 1)[1].split("limit:", 1)[0]
     assert re.findall(r"^\s*-\s*([a-z]+)\s*$", block, re.M) == list(ROLES)
+
+
+def test_web_paused_defaults_match_the_profiles():
+    """lib/roles.ts mirrors "paused": true so the site hides the same gates the
+    workflow skips before tracks.json exists."""
+    roles_ts = read("web", "lib", "roles.ts")
+    paused = []
+    for block in re.split(r"\n  \{\n", roles_ts)[1:]:
+        slug = re.search(r'slug: "([a-z]+)"', block).group(1)
+        if re.search(r"pausedByDefault: true", block):
+            paused.append(slug)
+    assert tuple(paused) == DEFAULT_PAUSED
+
+
+def test_tracks_workflow_input_matches_matrix_roles():
+    workflow = read(".github", "workflows", "tracks.yml")
+    assert "(genai,data,uiux,ba,sde)" in workflow.replace(" ", "")
+    assert ",".join(ROLES) == "genai,data,uiux,ba,sde"

@@ -2,6 +2,7 @@
   "role": "uiux",
   "label": "UI/UX",
   "repo": "Dilip457/UI-UX-Job_Hunt",
+  "paused": true,
   "db": "jobs.db",
   "sources": [
     "linkedin",

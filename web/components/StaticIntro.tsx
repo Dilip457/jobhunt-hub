@@ -36,7 +36,7 @@ export default function StaticIntro({ onSelect, reduced = false }: Props) {
       </div>
 
       <header className="intro-topbar">
-        <span className="brand-lockup">
+        <span className="brand-lockup" data-owner-switch>
           <BrandMark />
           <span className="brand-copy">
             <strong>JOBHUNT</strong>
@@ -44,7 +44,7 @@ export default function StaticIntro({ onSelect, reduced = false }: Props) {
           </span>
         </span>
         <div className="intro-top-actions">
-          <span className="intro-status">
+          <span className="intro-status" data-owner-switch>
             <span className="status-dot" />
             Live job data
           </span>

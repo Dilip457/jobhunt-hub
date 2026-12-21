@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import AnimatedFavicon from "../components/AnimatedFavicon";
 import SoundEffects from "../components/SoundEffects";
+import TrackSwitch from "../components/TrackSwitch";
 import "./globals.css";
 
 const bodyFont = Inter({
@@ -47,6 +48,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AnimatedFavicon />
         <SoundEffects />
         {children}
+        {/* The owner's hidden role-track switch (Alt+Shift+T); renders nothing until opened. */}
+        <TrackSwitch />
       </body>
     </html>
   );

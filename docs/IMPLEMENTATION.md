@@ -35,14 +35,16 @@ No database, paid domain, proxy subscription, or portal account is needed for th
 jobhunt-hub/
 ├─ .github/
 │  └─ workflows/
-│     └─ scrape.yml              # cron + manual dispatch + scrape/warp/publish
+│     ├─ scrape.yml              # cron + manual dispatch + scrape/warp/publish
+│     └─ tracks.yml              # saves the paused role tracks (tracks.json)
 ├─ automation/
 │  ├─ run_source.py              # run a vendor repo with portal overrides, then export
 │  ├─ portal_scrapers.py         # direct Naukri/Foundit/Indeed/Shine/SimplyHired scrapers
 │  ├─ api_sources.py             # company career boards + keyless feeds
 │  ├─ export.py                  # SQLite → compact public JSON
 │  ├─ publish.py                 # merge artifacts + force-push the `data` branch
-│  ├─ matrix.py                  # role → vendor repo matrix for Actions
+│  ├─ matrix.py                  # role → vendor repo matrix for Actions (skips paused roles)
+│  ├─ tracks.py                  # paused role tracks: parse / write tracks.json
 │  ├─ companies.json             # company career boards
 │  ├─ validate_companies.py      # check companies.json against the live feeds
 │  ├─ requirements.txt           # portal scraper dependencies
@@ -64,7 +66,8 @@ jobhunt-hub/
 │  │  └─ api/
 │  │     ├─ jobs/route.ts
 │  │     ├─ refresh/route.ts
-│  │     └─ status/route.ts
+│  │     ├─ status/route.ts
+│  │     └─ tracks/route.ts      # paused role tracks: GET (public) / POST (owner)
 │  ├─ components/
 │  │  ├─ CinematicIntro.tsx      # Three.js scene, camera and transitions
 │  │  ├─ IntroPage.tsx           # dynamic loader for the cinematic
@@ -82,9 +85,14 @@ jobhunt-hub/
 │  │  ├─ StatsBar.tsx
 │  │  ├─ ConfirmRefresh.tsx
 │  │  ├─ RefreshPanel.tsx
+│  │  ├─ TrackSwitch.tsx         # owner's hidden role-track switch (Alt+Shift+T)
 │  │  └─ ...
 │  ├─ lib/
 │  │  ├─ github.ts               # GitHub Contents API + workflow dispatch/status
+│  │  ├─ tracks.ts               # paused-track rules shared by server and browser
+│  │  ├─ tracksServer.ts         # reads tracks.json (cached)
+│  │  ├─ useTracks.ts            # browser store + hook for the paused tracks
+│  │  ├─ origin.ts               # same-origin check for the owner's POST routes
 │  │  ├─ service.ts              # role/manifest loading + seed fallback
 │  │  ├─ fallback.ts             # seed JSON fallback
 │  │  ├─ prefetch.ts             # dashboard prefetch during the intro transition
@@ -142,11 +150,18 @@ concurrency:
 - `timeout-minutes: 5`
 
 1. Checks out the portal repository into `portal/`.
-2. Runs (the input is passed as the `ROLE` environment variable, never pasted into the script):
+2. Fetches `tracks.json` from the `data` branch, if it exists (`continue-on-error`; a missing
+   file means the `"paused"` flags in `profiles/` decide), and logs the paused roles.
+3. Runs (the input is passed as the `ROLE` environment variable, never pasted into the script):
 
 ```bash
-python automation/matrix.py --role "$ROLE" >> "$GITHUB_OUTPUT"
+python automation/matrix.py --role "$ROLE" --tracks tracks.json >> "$GITHUB_OUTPUT"
 ```
+
+Paused roles are left out of the matrix whether the run asked for `all` or named the role.
+It also writes `has_roles`; when it is `false` (every requested role paused), `scrape`, `warp`
+and `publish` are skipped (`if: needs.prepare.outputs.has_roles == 'true'`). The matrix then
+carries one placeholder entry, because GitHub rejects an empty matrix even on a skipped job.
 
 `matrix.py` maps roles to vendor repos:
 
@@ -160,7 +175,8 @@ REPOS = {
 }
 ```
 
-`all` produces all four entries; a specific role produces one.
+`all` produces every live role (today `genai`, `data`, `ba`); a specific role produces one, or
+none when it is paused.
 
 ### 3.4 `scrape` job
 
@@ -243,7 +259,7 @@ WARP is best-effort. If it fails to connect, the main scrape still publishes.
 ### 3.6 `publish` job
 
 - `needs: [prepare, scrape, warp]`
-- `if: always()`
+- `if: always() && needs.prepare.outputs.has_roles == 'true'`
 - `timeout-minutes: 10`, so a hung push cannot hold the role's queue for GitHub's 6-hour default
 - `permissions: contents: write` (the only job with it)
 - Checks out the portal with `fetch-depth: 0`
@@ -255,6 +271,28 @@ python automation/publish.py --artifacts artifacts --branch data --retention-day
 ```
 
 The `if: always()` means publishing can happen even when a scrape or WARP job failed or was cancelled.
+
+### 3.7 `tracks.yml` (role-track switch)
+
+- `workflow_dispatch` only, input `paused`: role slugs separated by commas, or `none`
+- Top-level `permissions: contents: read`; the one job `save` has `contents: write` and keeps
+  the checkout's persisted token (it pushes the `data` branch, like `publish`)
+- `concurrency: jobhunt-tracks`, `cancel-in-progress: false`: the latest pending choice wins
+- `timeout-minutes: 5`
+- The input reaches the script as the `PAUSED` environment variable and must match
+  `^(none|[a-z]+(,[a-z]+)*)$`; `tracks.py` then rejects unknown slugs.
+
+```bash
+python automation/tracks.py set --paused "$PAUSED" --branch data --attempts 5
+```
+
+`tracks.py set` builds a new orphan commit from the current `data` tree with `tracks.json`
+replaced (git plumbing in a private index: `read-tree`, `hash-object`, `update-index`,
+`write-tree`, `commit-tree`) and pushes it with `--force-with-lease`, retrying when a publish
+moved the branch meanwhile. Every other file on the branch is kept.
+
+The site dispatches it from `POST /api/tracks` (section 6.5.1). By hand: **Actions → Role
+tracks → Run workflow**.
 
 ---
 
@@ -276,6 +314,7 @@ Files: `profiles/genai.json`, `profiles/data.json`, `profiles/uiux.json`, `profi
 | `cities` | Target cities |
 | `min_score` | Minimum match score |
 | `max_days` | Freshness window in days |
+| `paused` | `true`: the track is paused until the owner switches it on (only used before `tracks.json` exists; see 3.7). Set for `uiux` and `sde` |
 
 Current values:
 
@@ -569,7 +608,7 @@ The `status` value is one of `merged`, `fresh`, `kept-previous`, `missing`.
 3. Create a temporary git worktree.
 4. `git checkout --orphan portal-data-<pid>`.
 5. Remove tracked files.
-6. Write `<role>.json`, `manifest.json`, and `vercel.json`.
+6. Write `<role>.json`, `manifest.json`, `vercel.json`, and `tracks.json` copied unchanged from the commit read in step 2 (when it has one). A role paused in that file gets the status `paused` instead of `kept-previous`, without a warning.
 7. `git add -A` and commit once.
 8. `git push --force-with-lease=data:<sha from step 2> origin HEAD:data`; if the branch moved meanwhile, start again from step 1.
 9. Remove the worktree and temporary branch.
@@ -640,6 +679,8 @@ python automation/publish.py \
 | `/api/jobs?role=<role>&fresh=1` | GET | Same, bypassing caches (only with a valid `x-refresh-token`) |
 | `/api/refresh` | POST | Dispatch the GitHub Actions workflow |
 | `/api/status?role=<role>[&since=<iso>]` | GET | Latest workflow run status |
+| `/api/tracks` | GET | `{ paused: RoleSlug[], saved: boolean }`; CDN 30 s. `?fresh` with a valid `x-refresh-token` skips the caches |
+| `/api/tracks` | POST | Owner only: `{ paused: [...] }` + `x-refresh-token` → dispatch `tracks.yml`, `202 { ok, paused, dispatchedAt }` |
 
 ### 6.3 Data loading
 
@@ -684,6 +725,7 @@ This makes the app work even before the first scrape.
 | `/api/jobs?fresh=…` | `private, no-store`; skips the in-memory cache only with a valid `x-refresh-token` |
 | `/api/status` | `no-store`; the runs listing is cached in memory for 5 s (`RUNS_CACHE_SECONDS`) |
 | `/api/refresh` | `force-dynamic` |
+| `/api/tracks` | `public, s-maxage=30, stale-while-revalidate=60`; `getPausedRoles` caches 30 s in memory and keeps the last good value if GitHub fails |
 
 ### 6.5 Refresh/status state machine
 
@@ -729,6 +771,26 @@ type RunState = "idle" | "queued" | "running" | "success" | "failed" | "cancelle
 The public UI does **not** render a refresh button, and there is no admin URL. On any dashboard, press **`Alt` + `Shift` + `R`** to open the confirmation dialog (`ConfirmRefresh.tsx`); only **Confirm refresh** dispatches the workflow. The shortcut is ignored while typing in an input, textarea, select or contenteditable element, and `Escape` cancels.
 
 Each role is a real route: `/jobs/genai`, `/jobs/data`, `/jobs/uiux`, `/jobs/ba` and `/jobs/sde`. The homepage `/` stays a clean introduction, choosing a destination navigates to its route, and browser back/forward works naturally. Filter parameters such as `q`, `city`, `source`, `score`, `exp`, `days` and `sort` are written to the role URL for shareable filtered views.
+
+### 6.5.1 Role-track switch (`TrackSwitch.tsx`, `lib/useTracks.ts`)
+
+- Mounted once in `app/layout.tsx`; renders nothing until opened. Opens on `Alt+Shift+T`
+  (ignored inside form fields) or 5 clicks/taps within 2.5 s on an element marked
+  `data-owner-switch` (the intro's JOBHUNT logo and "Live job data" label, the dashboard's
+  Live label).
+- Lists the five roles with on/off switches, a password field (the refresh password; the
+  remembered one from `jobhunt.refreshKey` is filled in) and Save. Errors use the refresh
+  dialog's rules (`passwordError`): wrong password, lockout, refresh disabled.
+- `useTracks()` (a `useSyncExternalStore` store): starts from `DEFAULT_PAUSED` so server and
+  first paint agree, then reads `/api/tracks` once per page load. After a save,
+  `applySavedTracks` shows the new state at once and keeps it in `localStorage`
+  (`jobhunt.tracksPending`, up to 10 minutes) until `/api/tracks` returns the same list.
+- Readers: `RoleDestinations` (cards; `data-count` lets the desktop grid use as many columns
+  as live tracks), `RoleSwitcher` (tabs; the current role stays until the redirect),
+  `CinematicIntro` (paused gates hidden; `layoutGates` re-centres the live ones on the same
+  arc and spacing, read every frame from a ref, so a late answer moves them without
+  rebuilding the scene) and `JobDashboard` (a paused role `router.replace("/")` once the
+  state is confirmed).
 
 ### 6.6 UI
 
@@ -800,6 +862,7 @@ Set these in **Vercel → Settings → Environment Variables**:
 | `GITHUB_REPO` | `Dilip457/jobhunt-hub` | yes |
 | `GITHUB_TOKEN` | Fine-grained PAT: Actions read/write + Contents read | yes |
 | `GITHUB_WORKFLOW` | `scrape.yml` | no (default) |
+| `GITHUB_TRACKS_WORKFLOW` | `tracks.yml` | no (default) |
 | `GITHUB_DATA_BRANCH` | `data` | no (default) |
 | `GITHUB_DISPATCH_REF` | `main` | no (default) |
 | `NEXT_PUBLIC_SITE_URL` | `https://jobhunt-hub-web.vercel.app` | no |
@@ -884,11 +947,22 @@ The token is server-side only. Never prefix it with `NEXT_PUBLIC_`.
       "status": "merged"
     },
     "data": { "...": "..." },
-    "uiux": { "...": "..." },
+    "uiux": { "...": "...", "status": "paused" },
     "ba": { "...": "..." }
   }
 }
 ```
+
+### 7.4 Paused role tracks
+
+`tracks.json` (written by `tracks.yml`, carried over by every publish):
+
+```json
+{ "paused": ["uiux", "sde"], "updated_at": "2026-12-21T10:00:00+00:00" }
+```
+
+Present: the list decides (`[]` means every track is live). Missing or malformed: the
+profiles' `"paused": true` flags decide. Unknown slugs are ignored.
 
 ---
 
@@ -1069,6 +1143,9 @@ On Windows PowerShell, write the JSON body to a file and use `--data-binary "@fi
 | `409 A scrape is already running` | Another run is queued/running | Wait or use the existing run |
 | `429 Recently refreshed` | 25-minute cooldown | Wait for the cooldown |
 | `403 Blocked origin` | Refresh called from an unapproved origin | Use the Vercel domain or localhost |
+| `409 track_paused` on refresh | That role track is paused | Switch it on (`Alt+Shift+T`), then refresh |
+| A role's gate, card and tab are missing | The track is paused | Open the switch (`Alt+Shift+T`) or run Actions → Role tracks with `paused=none` |
+| Switch saved but other visitors still see the old state | `tracks.yml` has not finished, or caches (≤ 30 s) | Check the Role tracks run; wait a minute |
 | Indeed has 0 jobs | Cloud IP blocked | Expected; WARP is best-effort |
 | Naukri has 0 jobs | Bot wall / parser change | Check Naukri selector in `portal_scrapers.py` |
 | Data branch build failed on Vercel | `vercel.json` missing on `data` | Run `publish.py`; it writes the skip config |

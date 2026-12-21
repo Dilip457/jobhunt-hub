@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.set.outputs.matrix }}
+      has_roles: ${{ steps.set.outputs.has_roles }}
     steps:
       - name: Checkout portal
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -47,15 +48,30 @@ jobs:
           path: portal
           persist-credentials: false
 
+      - name: Read paused role tracks
+        # tracks.json on the data branch is the owner's on/off switch for each
+        # role (automation/tracks.py, set from the site). Paused roles get no
+        # runner. Missing file: the "paused" flags in profiles/ decide.
+        continue-on-error: true
+        timeout-minutes: 2
+        working-directory: portal
+        run: |
+          if git fetch --quiet --depth=1 origin data; then
+            git show "FETCH_HEAD:tracks.json" > tracks.json || rm -f tracks.json
+          fi
+          python automation/tracks.py show --file tracks.json
+
       - name: Build matrix
         id: set
         working-directory: portal
         env:
           ROLE: ${{ inputs.role || 'all' }}
-        run: python automation/matrix.py --role "$ROLE" >> "$GITHUB_OUTPUT"
+        run: python automation/matrix.py --role "$ROLE" --tracks tracks.json >> "$GITHUB_OUTPUT"
 
   scrape:
     needs: prepare
+    # Every requested role is paused: nothing to scrape or publish.
+    if: needs.prepare.outputs.has_roles == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
@@ -179,6 +195,7 @@ jobs:
 
   warp:
     needs: prepare
+    if: needs.prepare.outputs.has_roles == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     continue-on-error: true
@@ -265,7 +282,7 @@ jobs:
 
   publish:
     needs: [prepare, scrape, warp]
-    if: always()
+    if: always() && needs.prepare.outputs.has_roles == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The only job that writes: publish.py pushes the data branch through the

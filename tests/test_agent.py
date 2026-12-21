@@ -67,7 +67,7 @@ def test_agent_run_does_not_leave_old_artifacts_for_publish(tmp_path, monkeypatc
 
     commands = []
     monkeypatch.setattr(agent, "run", lambda cmd, cwd, check=False: commands.append(cmd) or 0)
-    monkeypatch.setattr(agent, "published_age_hours", lambda portal_dir: 1.0)
+    monkeypatch.setattr(agent, "published_age_hours", lambda portal_dir, paused=(): 1.0)
     monkeypatch.setattr(sys, "argv", ["agent.py", "--portal-dir", str(portal), "--roles", "genai"])
     assert agent.main() == 0
 
@@ -100,7 +100,7 @@ def test_failed_clone_leaves_no_partial_vendor_folder(tmp_path, monkeypatch):
         return 0
 
     monkeypatch.setattr(agent, "run", fake_run)
-    monkeypatch.setattr(agent, "published_age_hours", lambda portal_dir: 1.0)
+    monkeypatch.setattr(agent, "published_age_hours", lambda portal_dir, paused=(): 1.0)
     monkeypatch.setattr(sys, "argv", ["agent.py", "--portal-dir", str(portal), "--roles", "genai"])
     assert agent.main() == 0
 
