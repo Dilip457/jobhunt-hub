@@ -580,7 +580,7 @@ After a publish, the edge may serve the previous response for up to about **5 mi
 The refresh control is not rendered anywhere on the site. There is no separate admin URL
 and no visible refresh button. On any dashboard, press **`Alt` + `Shift` + `R`**
 to open a confirmation dialog; only **Confirm refresh** dispatches the workflow. The
-shortcut is ignored while focus is inside a form field, and `Escape` closes the dialog.
+shortcut matches the physical key (any keyboard layout, also inside a form field; `web/lib/shortcuts.ts`), and `Escape` closes the dialog.
 
 The dialog asks for the refresh password: `REFRESH_TOKEN`, any password or PIN the owner
 chooses (a long random value is advised), set only in Vercel's environment variables;
@@ -659,6 +659,7 @@ sequenceDiagram
     API->>GH: dispatch tracks.yml (paused = "uiux,sde" | "none")
     API-->>UI: 202, the browser shows the change at once
     GH->>Data: tracks.py set → tracks.json (force-with-lease)
+    GH->>GH: gh workflow run scrape.yml -f role=<each resumed role>
     Note over Data: scrape.yml prepare reads it; matrix.py skips paused roles
 ```
 
@@ -669,7 +670,13 @@ sequenceDiagram
   Dispatching `tracks.yml` needs nothing more, and that workflow's own `GITHUB_TOKEN`
   (`contents: write` in that one job) writes the file.
 - **Effect on runs:** `matrix.py` leaves paused roles out of every run — scheduled, "all" or a
-  named role. Their previous JSON stays published with status `paused`.
+  named role. Their previous JSON stays published with status `paused`. A role switched back
+  on is scraped at once: `tracks.py set` reports which roles went from paused to live, and
+  `tracks.yml` dispatches `scrape.yml` for each (its job has `actions: write`; a
+  `workflow_dispatch` is one of the events `GITHUB_TOKEN` may start).
+- **Shortcut:** `web/lib/shortcuts.ts` matches `event.code` (`KeyT`, `KeyR`), not the typed
+  character: on Windows Alt+Shift also switches the input language, and with a second layout
+  the key arrives as another character. It also works with the cursor in a text field.
 - **Effect on the site:** `/api/tracks` is read once per page (CDN 30 s, server cache 30 s,
   last good value kept if GitHub fails). The first paint uses the defaults, so the common case
   does not flicker. After a save, the owner's browser keeps the new state for up to 10

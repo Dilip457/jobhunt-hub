@@ -25,6 +25,7 @@ import {
 import { compareByRole, topMatch } from "@/lib/rank";
 import { prefetchRole, takePrefetchedRole } from "@/lib/prefetch";
 import { passwordError, type RefreshRejection } from "@/lib/refreshPrompt";
+import { isOwnerShortcut } from "@/lib/shortcuts";
 import { useTracks } from "@/lib/useTracks";
 import Filters from "./Filters";
 import BestMatch from "./BestMatch";
@@ -141,9 +142,7 @@ export default function JobDashboard({ role }: Props) {
   // Hidden admin shortcut: no visible refresh control and no separate admin URL.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!event.altKey || !event.shiftKey || event.key.toLowerCase() !== "r") return;
-      const target = event.target as HTMLElement | null;
-      if (target && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (!isOwnerShortcut(event, "r")) return;
       event.preventDefault();
       if (status?.refreshDisabled) {
         pushToast("error", REFRESH_DISABLED_MESSAGE);

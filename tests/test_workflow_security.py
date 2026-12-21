@@ -117,7 +117,11 @@ def test_tracks_workflow_writes_only_in_its_job_and_checks_its_input():
     top = text.split("\njobs:\n", 1)[0]
     assert re.search(r"^permissions:\n  contents: read$", top, re.M)
     assert set(jobs(text)) == {"save"}
-    assert re.search(r"^    permissions:\n      contents: write$", jobs(text)["save"], re.M)
+    assert re.search(r"^    permissions:\n      contents: write\n      actions: write$", jobs(text)["save"], re.M)
+    # A track switched back on is scraped the same day.
+    assert "--resumed-file resumed.txt" in text
+    assert 'gh workflow run scrape.yml --repo "$GITHUB_REPOSITORY"' in text
+    assert "GH_TOKEN: ${{ github.token }}" in text
     assert "PAUSED: ${{ inputs.paused }}" in text
     assert '[[ ! "$PAUSED" =~ ^(none|[a-z]+(,[a-z]+)*)$ ]]' in text
     assert "secrets." not in text

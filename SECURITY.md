@@ -27,7 +27,8 @@ them after any change of token or hosting.
   my email", so new commits use the GitHub noreply address.
 - Actions → General → Workflow permissions: read-only by default. `scrape.yml` asks for write only
   in its `publish` job, and `tracks.yml` (the hidden role-track switch) only in its `save` job; both
-  write nothing but the `data` branch.
+  write nothing but the `data` branch. `save` also has `actions: write`, only to start `scrape.yml`
+  for a track switched back on.
 
 **Vercel**
 

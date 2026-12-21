@@ -4,9 +4,23 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { ROLES } from "@/lib/roles";
 import { passwordError, type RefreshRejection } from "@/lib/refreshPrompt";
 import { normalisePaused, samePaused } from "@/lib/tracks";
+import { isOwnerShortcut } from "@/lib/shortcuts";
 import { REFRESH_TOKEN_HEADER, type RoleSlug, type TracksAccepted } from "@/lib/types";
 import { applySavedTracks, loadTracks, useTracks } from "@/lib/useTracks";
 import { CloseIcon } from "./Icons";
+
+/** What the owner is told after a save. Exported for tests. */
+export function trackNotice(pausedCount: number, resumedLabels: string[]): string {
+  const parts = ["Saved."];
+  if (resumedLabels.length) {
+    parts.push(
+      `${resumedLabels.join(" and ")} ${resumedLabels.length === 1 ? "is" : "are"} back: scraping starts now (fresh jobs in about 15–25 minutes) and then runs daily.`,
+    );
+  }
+  if (pausedCount) parts.push("Paused tracks are hidden and not scraped.");
+  parts.push("Everyone sees the change within about a minute.");
+  return parts.join(" ");
+}
 
 /** Shared with the refresh dialog: one password, remembered once. */
 const REFRESH_KEY_STORAGE = "jobhunt.refreshKey";
@@ -34,7 +48,7 @@ function storeKey(value: string, remember: boolean) {
 
 /**
  * The owner's hidden on/off switch for each role track. Nothing on the page
- * shows it: Alt+Shift+T opens it, or five quick taps on the JOBHUNT logo
+ * shows it: Alt+Shift+T opens it (any keyboard layout, see lib/shortcuts.ts), or five quick taps on the JOBHUNT logo
  * (home page) or the Live label (jobs pages) on a phone. Saving needs the
  * refresh password (REFRESH_TOKEN), so finding the panel gives nobody else
  * anything.
@@ -76,9 +90,7 @@ export default function TrackSwitch() {
         setOpen(false);
         return;
       }
-      if (!event.altKey || !event.shiftKey || event.key.toLowerCase() !== "t") return;
-      const target = event.target as HTMLElement | null;
-      if (target && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (!isOwnerShortcut(event, "t")) return;
       event.preventDefault();
       openPanel();
     }
@@ -143,13 +155,10 @@ export default function TrackSwitch() {
       }
       storeKey(sent, remember);
       const saved = normalisePaused(payload.paused ?? draft);
+      const resumed = ROLES.filter((role) => paused.includes(role.slug) && !saved.includes(role.slug));
       applySavedTracks(saved);
       setEdited(null);
-      setNotice(
-        saved.length
-          ? `Saved. ${saved.length === 1 ? "That track is" : "Those tracks are"} hidden now and skipped from the next daily scrape. Everyone sees the change within about a minute.`
-          : "Saved. Every track is live again and back in the next daily scrape. Everyone sees the change within about a minute.",
-      );
+      setNotice(trackNotice(saved.length, resumed.map((role) => role.label)));
     } catch {
       setError("Could not reach the site. Try again.");
     } finally {

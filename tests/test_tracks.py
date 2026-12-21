@@ -90,7 +90,8 @@ def test_set_keeps_the_published_files_and_publish_keeps_tracks(tmp_path, monkey
     before = data_files(origin)
 
     # The switch: tracks.json is added, every published file stays.
-    assert tracks.set_paused(str(work), "data", ("genai",), attempts=1)
+    # Before the first save the defaults (uiux, sde) were paused: both resume.
+    assert tracks.set_paused(str(work), "data", ("genai",), attempts=1) == ("uiux", "sde")
     assert data_files(origin) == sorted([*before, "tracks.json"])
     saved = json.loads(sh("show", "data:tracks.json", cwd=origin).stdout)
     assert saved["paused"] == ["genai"]
@@ -103,11 +104,29 @@ def test_set_keeps_the_published_files_and_publish_keeps_tracks(tmp_path, monkey
     assert json.loads(sh("show", "data:tracks.json", cwd=origin).stdout)["paused"] == ["genai"]
 
     # Switching everything back on is an empty list, not a missing file.
-    assert tracks.set_paused(str(work), "data", (), attempts=1)
+    assert tracks.set_paused(str(work), "data", (), attempts=1) == ("genai",)
+    # Saving the same state again resumes nothing.
+    assert tracks.set_paused(str(work), "data", (), attempts=1) == ()
     assert json.loads(sh("show", "data:tracks.json", cwd=origin).stdout)["paused"] == []
 
 
 def test_set_on_a_repo_without_a_data_branch(tmp_path):
     origin, work = make_origin(tmp_path)
-    assert tracks.set_paused(str(work), "data", ("uiux", "sde"), attempts=1)
+    assert tracks.set_paused(str(work), "data", ("uiux", "sde"), attempts=1) == ()
     assert data_files(origin) == ["tracks.json"]
+
+
+def test_resumed_roles_are_the_ones_switched_back_on():
+    assert tracks.resumed_roles(("uiux", "sde"), ("sde",)) == ("uiux",)
+    assert tracks.resumed_roles(("sde", "uiux"), ()) == ("uiux", "sde")
+    assert tracks.resumed_roles((), ("uiux",)) == ()
+
+
+def test_cli_writes_the_resumed_roles(tmp_path, monkeypatch):
+    origin, work = make_origin(tmp_path)
+    out = tmp_path / "resumed.txt"
+    monkeypatch.setattr(sys, "argv", [
+        "tracks.py", "set", "--paused", "sde", "--repo-dir", str(work), "--attempts", "1", "--resumed-file", str(out),
+    ])
+    assert tracks.main() == 0
+    assert out.read_text().split() == ["uiux"]

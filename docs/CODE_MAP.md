@@ -172,6 +172,7 @@ jobhunt-hub/
 │  │  ├─ tracksServer.ts          # cached tracks.json read
 │  │  ├─ useTracks.ts             # browser store + useTracks() hook
 │  │  ├─ origin.ts                # same-origin check for POST routes
+│  │  ├─ shortcuts.ts             # owner shortcuts, keyboard-layout independent
 │  │  ├─ prefetch.ts              # warm /api/jobs during the intro
 │  │  ├─ renderQuality.ts         # frame-time governor for the intro's pixel ratio
 │  │  ├─ sound.ts                 # the cues, synthesised with the Web Audio API; the on/off preference
@@ -247,7 +248,7 @@ jobhunt-hub/
 | Ranking | `web/lib/rank.ts` | `compareByRole`, `rankJobs`, `topMatch`, `newJobs`, `scoreAxes`, `matchBands` | The role's default order shared by the list and the overview; parts and bands for the signal panel |
 | Stats | `web/components/StatsBar.tsx` | `StatsBar` | Open jobs, companies, sources, time since the last scrape, as type under the title |
 | Role switcher | `web/components/RoleSwitcher.tsx` | `RoleSwitcher` | In-dashboard role tabs for the live tracks |
-| Role-track switch | `web/components/TrackSwitch.tsx` | `TrackSwitch`, `OWNER_TAPS`, `OWNER_TAP_WINDOW_MS` | Owner-only panel: a switch per role, refresh password, Save → `POST /api/tracks`; opened by `Alt+Shift+T` or 5 taps on `[data-owner-switch]` |
+| Role-track switch | `web/components/TrackSwitch.tsx` | `TrackSwitch`, `trackNotice`, `OWNER_TAPS`, `OWNER_TAP_WINDOW_MS` | Owner-only panel: a switch per role, refresh password, Save → `POST /api/tracks`; opened by `Alt+Shift+T` or 5 taps on `[data-owner-switch]` |
 | Refresh confirmation | `web/components/ConfirmRefresh.tsx` | `ConfirmRefresh` | “Refresh … jobs?” dialog; password form (hidden `username` + `current-password` field, so browsers offer to save it), “Remember on this device”, inline “Wrong password” / lockout error (`aria-live`); Escape/backdrop cancel |
 | Refresh progress | `web/components/RefreshPanel.tsx` | `RefreshPanel`, `STEPS`, `activeStep` | Queued/running/success/failed progress, elapsed time, run log link |
 | Brand mark | `web/components/BrandMark.tsx` | `BrandMark` | "Next Step": three isometric CSS 3D steps (top one blue) and a red dot hopping up them every 3.6 s (`brand-climb` in `globals.css`); em-sized, 42px desktop / 36px phone; the dot rests on the top step under `prefers-reduced-motion` |
@@ -266,6 +267,7 @@ jobhunt-hub/
 | `web/lib/tracksServer.ts` | `getPausedRoles`, `TRACKS_FILE` | Reads `tracks.json` from the `data` branch (30 s cache, last good value on failure) |
 | `web/lib/useTracks.ts` | `useTracks`, `loadTracks`, `applySavedTracks`, `resolvePaused`, `PENDING_MS` | Browser store: defaults first, then `/api/tracks`; keeps the owner's save for up to 10 min until the server agrees |
 | `web/lib/origin.ts` | `originAllowed` | Same-origin (CSRF) check for `/api/refresh` and `/api/tracks` |
+| `web/lib/shortcuts.ts` | `isOwnerShortcut` | Alt+Shift+R / Alt+Shift+T matched on `event.code`, so any keyboard layout works |
 | `web/lib/service.ts` | `getRoleData` | Reads the `data` branch, falls back to seed JSON |
 | `web/lib/github.ts` | `readJsonFromDataBranch` (raw media type, works above 1 MB), `getRunStatus`, `runRole`, `cooldownRemaining`, `dispatchWorkflow`, `dispatchTracksWorkflow`, `REFRESH_COOLDOWN_MINUTES`, `isConfigured`, `isRefreshProtected` | All server-side GitHub access |
 | `web/lib/refreshAuth.ts` | `refreshMode`, `checkRefreshKey`, `checkRefreshAttempt`, `createAttemptLimiter`, `refreshLimiter`, `clientIp`, `wrongKeyDelay` | Refresh password check (constant-time over SHA-256 digests) and the in-memory wrong-password lockout (5 per IP or IPv6 /64, over 30 overall, in 15 min → 15 min lock) |
@@ -587,7 +589,7 @@ The current implementation is a **preloaded, per-role prototype score**, not a u
 
 Schedule: `30 21 * * *` UTC = 03:00 IST. Manual dispatch accepts `all | genai | data | uiux | ba | sde`. Paused roles get no runner either way; when none is left, `scrape`, `warp` and `publish` are skipped.
 
-`tracks.yml` (job `save`, the only job with `contents: write`) runs `automation/tracks.py set --paused "$PAUSED"`, which rewrites `tracks.json` on the `data` branch and keeps every other file. `publish.py` copies `tracks.json` into each rebuild and marks paused roles `paused`; `agent.py` skips them too.
+`tracks.yml` (job `save`, with `contents: write` and `actions: write`) runs `automation/tracks.py set --paused "$PAUSED" --resumed-file resumed.txt`, which rewrites `tracks.json` on the `data` branch and keeps every other file, then starts `scrape.yml` for each role in `resumed.txt` (`tracks.resumed_roles`), so a track switched back on is scraped the same day. `publish.py` copies `tracks.json` into each rebuild and marks paused roles `paused`; `agent.py` skips them too.
 
 ### 9.2 Role configuration and vendor mapping
 
@@ -823,7 +825,7 @@ Seed fallback: `web/data/genai.json`, `web/data/data.json`, `web/data/uiux.json`
 | Add a role track | `profiles/<role>.json`, `automation/matrix.py` `REPOS` | `web/lib/types.ts`, `roles.ts`, `publish.py` `ROLES`, `agent.py` `ROLES`, workflow choices; shared-vendor roles also need a patch in `run_source.py` |
 | Refresh cooldown | `web/lib/github.ts` `REFRESH_COOLDOWN_MINUTES` | refresh API + dialog copy |
 | Pause / resume a role track | The hidden switch (`Alt+Shift+T`), or Actions → Role tracks | Defaults: `"paused"` in `profiles/<role>.json` + `pausedByDefault` in `web/lib/roles.ts` (`tests/test_roles_consistency.py`) |
-| Hidden switch trigger | `web/components/TrackSwitch.tsx` (`OWNER_TAPS`, `OWNER_TAP_WINDOW_MS`, the key handler) | `data-owner-switch` in `CinematicIntro.tsx`, `StaticIntro.tsx`, `JobDashboard.tsx` |
+| Hidden switch trigger | `web/components/TrackSwitch.tsx` (`OWNER_TAPS`, `OWNER_TAP_WINDOW_MS`), `web/lib/shortcuts.ts` `isOwnerShortcut()` | `data-owner-switch` in `CinematicIntro.tsx`, `StaticIntro.tsx`, `JobDashboard.tsx` |
 | Gate layout with fewer tracks | `CinematicIntro.tsx` `layoutGates()`, `GATE_SPACING` | `GATE_POSITIONS` (the five-gate arc) |
 | Retention window | `automation/publish.py` `DEFAULT_RETENTION_DAYS` | workflow `--retention-days` |
 | Schedule | `.github/workflows/scrape.yml` cron | `docs/ARCHITECTURE.md` |
