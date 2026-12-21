@@ -4898,20 +4898,7 @@ a.ticker-item:focus-visible {
   }
 }
 
-/* Board chants: Ee Sala Cup Namde in red, 3peat Namde in gold. */
-.rcb-chants {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.rcb-chants i {
-  color: var(--rcb-gold);
-  font-style: normal;
-  opacity: 0.8;
-}
-
+/* Board chant: 3peat Namde in gold. */
 .rcb-chant.is-gold {
   color: var(--rcb-gold);
   text-shadow: 0 0 10px rgba(226, 182, 71, 0.75);
@@ -5013,10 +5000,6 @@ a.ticker-item:focus-visible {
 .rcb-portal.is-empty b {
   color: var(--dim);
   font-weight: 600;
-}
-
-.rcb-portal.is-link {
-  border-style: dashed;
 }
 
 .theme-rcb[data-floodlights="off"] .rcb-portals {

@@ -20,13 +20,6 @@ export const RCB_PORTALS = [
   "SimplyHired",
 ] as const;
 
-/**
- * Instahyre answers automated requests with a bot check and lists jobs only to
- * signed-in candidates, so it is not scraped: its chip opens a search instead.
- */
-export const INSTAHYRE_SEARCH =
-  "https://www.instahyre.com/search-jobs/?q=internal+communications&location=Bangalore";
-
 export interface PortalCount {
   name: string;
   count: number;
