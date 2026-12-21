@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { INSTAHYRE_SEARCH, RCB_PORTALS, portalLineup } from "../lib/portals";
+import { RCB_PORTALS, portalLineup } from "../lib/portals";
 
 describe("Communications portal strip", () => {
   it("lists every portal the candidate asked for", () => {
     for (const name of ["LinkedIn", "Naukri", "Indeed", "Foundit", "Shine", "Glassdoor", "Cutshort", "Company Career Pages"]) {
       assert.ok((RCB_PORTALS as readonly string[]).includes(name), name);
     }
-    assert.match(INSTAHYRE_SEARCH, /^https:\/\/www\.instahyre\.com\//);
+    assert.ok(!(RCB_PORTALS as readonly string[]).includes("Instahyre"));
   });
 
   it("keeps portals with no jobs, counts the rest and appends other sources", () => {

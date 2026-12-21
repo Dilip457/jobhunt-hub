@@ -37,6 +37,7 @@ import JobCard from "./JobCard";
 import MatchSignal from "./MatchSignal";
 import Pagination from "./Pagination";
 import RcbStadium, { RcbPortals, useFloodlights } from "./RcbStadium";
+import { portalLineup } from "@/lib/portals";
 import RefreshPanel from "./RefreshPanel";
 import RoleSwitcher from "./RoleSwitcher";
 import SoundToggle from "./SoundToggle";
@@ -469,9 +470,18 @@ export default function JobDashboard({ role }: Props) {
   const jobs = useMemo<Job[]>(() => data?.jobs ?? [], [data]);
   const cities = useMemo(() => cityCounts(jobs), [jobs]);
   // The totals can miss a source that still has jobs; list every source a job uses.
+  const rcbLineup = useMemo(() => (role === "comms" ? portalLineup(jobs) : null), [role, jobs]);
+  // Comms lists every portal it covers, in batting order, even one with no jobs yet.
   const sources = useMemo(
-    () => [...new Set([...Object.keys(data?.sources ?? {}), ...jobs.map((job) => job.source)])].sort(),
-    [data, jobs],
+    () =>
+      rcbLineup
+        ? rcbLineup.map((portal) => portal.name)
+        : [...new Set([...Object.keys(data?.sources ?? {}), ...jobs.map((job) => job.source)])].sort(),
+    [data, jobs, rcbLineup],
+  );
+  const sourceCounts = useMemo(
+    () => (rcbLineup ? Object.fromEntries(rcbLineup.map((portal) => [portal.name, portal.count])) : undefined),
+    [rcbLineup],
   );
   // The job the role's list opens with, whatever the filters say.
   const best = useMemo(() => topMatch(jobs, role), [jobs, role]);
@@ -666,6 +676,7 @@ export default function JobDashboard({ role }: Props) {
           source={source}
           setSource={setSource}
           sources={sources}
+          sourceCounts={sourceCounts}
           score={score}
           setScore={setScore}
           experience={experience}

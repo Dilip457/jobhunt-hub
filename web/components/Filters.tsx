@@ -14,6 +14,8 @@ interface Props {
   source: string;
   setSource: (value: string) => void;
   sources: string[];
+  /** When given, each source option shows its job count (the comms portal list). */
+  sourceCounts?: Record<string, number>;
   score: string;
   setScore: (value: string) => void;
   experience: ExperienceBucket;
@@ -46,6 +48,7 @@ export default function Filters({
   source,
   setSource,
   sources,
+  sourceCounts,
   score,
   setScore,
   experience,
@@ -114,7 +117,7 @@ export default function Filters({
             <option value="all">All sources</option>
             {sources.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {sourceCounts ? `${item} (${sourceCounts[item] ?? 0})` : item}
               </option>
             ))}
           </select>

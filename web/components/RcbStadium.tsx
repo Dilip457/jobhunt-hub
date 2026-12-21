@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { GREETING_NAME, pickGreeting, type SeenGreeting } from "@/lib/greetings";
-import { INSTAHYRE_SEARCH, portalLineup } from "@/lib/portals";
+import { portalLineup } from "@/lib/portals";
 import type { Job, RoleData } from "@/lib/types";
 import { formatNumber, uniqueCompanies } from "@/lib/utils";
 
@@ -729,7 +729,6 @@ export default function RcbStadium({ data, jobs, best, updatedAt, floodlights, s
     greeting.text,
     counts.fresh ? `${counts.fresh} new ${counts.fresh === 1 ? "role" : "roles"} this scrape` : "Fresh scrape every morning",
     best ? `Top match: ${best.title} at ${best.company}` : "",
-    "Ee Sala Cup Namde",
     "3peat Namde",
   ].filter(Boolean);
 
@@ -739,11 +738,7 @@ export default function RcbStadium({ data, jobs, best, updatedAt, floodlights, s
         <div className="rcb-board">
           <div className="rcb-board-head">
             <span>Today&apos;s innings · Communications</span>
-            <span className="rcb-chants">
-              <span className="rcb-chant">Ee Sala Cup Namde!</span>
-              <i aria-hidden>★</i>
-              <span className="rcb-chant is-gold">3peat Namde!</span>
-            </span>
+            <span className="rcb-chant is-gold">3peat Namde!</span>
           </div>
           <div className={`rcb-ticker${flash ? " is-flash" : ""}`} aria-hidden>
             <div className="rcb-ticker-track">
@@ -864,7 +859,7 @@ export function RcbPortals({
       <div className="rcb-portals-head">
         <span>Batting order · portals</span>
         <small>
-          {batted} of {portals.length + 1} at the crease today
+          {batted} of {portals.length} at the crease today
         </small>
       </div>
       <ul>
@@ -886,18 +881,6 @@ export function RcbPortals({
             </li>
           );
         })}
-        <li>
-          <a
-            className="rcb-portal is-link"
-            href={INSTAHYRE_SEARCH}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Instahyre shows jobs only to signed-in candidates, so search it directly"
-          >
-            <span>Instahyre</span>
-            <b>search ↗</b>
-          </a>
-        </li>
       </ul>
     </section>
   );

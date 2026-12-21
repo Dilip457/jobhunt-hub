@@ -269,7 +269,7 @@ Sources: the vendor registry (LinkedIn, company pages, Naukri, Indeed, Foundit, 
 TimesJobs, Wellfound, Glassdoor), the direct portal scrapers, **Cutshort** (new, comms only),
 Wellfound's communications and PR role pages, company ATS boards and the keyless remote
 feeds. Instahyre is not scraped: its search sits behind a Cloudflare bot challenge and lists
-jobs only to signed-in candidates. The comms dashboard links to an Instahyre search instead.
+jobs only to signed-in candidates, so it gives no direct job links and is left out.
 
 The comms dashboard has its own fan theme for the candidate, an RCB supporter (§4.5.2).
 
@@ -433,9 +433,8 @@ and edge lights hold, the light is off, and a click turns the card with no trans
 Aditya, a Royal Challengers Bengaluru fan. The rest of the dashboard (overview, filters,
 cards, pagination) is the shared one, restyled under `.theme-rcb`.
 
-- **Scoreboard** on top: an LED board headed by the chants "Ee Sala Cup Namde!" (red) and
-  "3peat Namde!" (gold), whose ticker carries the greeting, the new-job count, the top match
-  and both chants; under it open jobs, companies, remote (with hybrid) and the last
+- **Scoreboard** on top: an LED board headed by the chant "3peat Namde!" (gold), whose ticker
+  carries the greeting, the new-job count, the top match and the chant; under it open jobs, companies, remote (with hybrid) and the last
   scrape time in IST.
 - **Stadium** below: a canvas night at the M. Chinnaswamy Stadium (floodlight towers and beams,
   a crowd doing a wave, LED boundary boards, the ground and a pitch with creases and stumps),
@@ -446,12 +445,15 @@ cards, pagination) is the shared one, restyled under `.theme-rcb`.
 - **Batting order** (`RcbPortals`): above the filters, one chip per portal (`RCB_PORTALS` in `web/lib/portals.ts`, plus
   any other source in the file) with its job count from the loaded jobs. A chip sets the source
   filter and scrolls to the cards; a portal with no jobs in this scrape is shown disabled as
-  "yet to bat", so a missing portal is visible rather than silently absent. Instahyre, which
-  is not scraped, is a link to its own search (`INSTAHYRE_SEARCH`).
-- **Greeting per scrape** (`web/lib/greetings.ts`): 20 good-natured lines, picked by hashing
-  the file's `generated_at`, so everyone sees the same line for a scrape and the next scrape
-  brings another. The browser remembers the last line (`jobhunt.rcb.greeting`) and moves on
-  one if a new scrape hashes to it. A new scrape flashes the board and hits a six into the
+  "yet to bat", so a missing portal is visible rather than silently absent. The Source filter
+  uses the same lineup (`portalLineup`): every portal in batting order, with its count.
+- **Greeting per scrape** (`web/lib/greetings.ts`): an opener that names Aditya (25) plus an
+  odd, funny line (41), so 1,025 greetings. The scrape's IST day (from `generated_at`) picks
+  one as `day × 26 mod 1025`; 26 is coprime with 1,025, so 1,025 consecutive scrape days never
+  repeat a greeting, and it is one more than the opener count, so the opener and the line both
+  change every day. Everyone sees the same greeting for a scrape. The browser remembers the
+  last greeting (`jobhunt.rcb.greeting`) and moves on one if a second scrape on the same day
+  would repeat it. A new scrape flashes the board and hits a six into the
   greeting; "Hit a six" replays it.
 - **Job cards**: a ball seam in the corner that turns on hover, the score as a gold ring, a
   gold New badge, turf stripes along the foot, a red-gold border that runs round on hover and
