@@ -13,7 +13,6 @@ export const RCB_PORTALS = [
   "Indeed",
   "Foundit",
   "Shine",
-  "Glassdoor",
   "Cutshort",
   "Wellfound",
   "Company Career Pages",

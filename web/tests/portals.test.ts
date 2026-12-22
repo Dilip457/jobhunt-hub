@@ -4,10 +4,12 @@ import { RCB_PORTALS, portalLineup } from "../lib/portals";
 
 describe("Communications portal strip", () => {
   it("lists every portal the candidate asked for", () => {
-    for (const name of ["LinkedIn", "Naukri", "Indeed", "Foundit", "Shine", "Glassdoor", "Cutshort", "Company Career Pages"]) {
+    for (const name of ["LinkedIn", "Naukri", "Indeed", "Foundit", "Shine", "Cutshort", "Company Career Pages"]) {
       assert.ok((RCB_PORTALS as readonly string[]).includes(name), name);
     }
-    assert.ok(!(RCB_PORTALS as readonly string[]).includes("Instahyre"));
+    for (const dropped of ["Instahyre", "Glassdoor"]) {
+      assert.ok(!(RCB_PORTALS as readonly string[]).includes(dropped), dropped);
+    }
   });
 
   it("keeps portals with no jobs, counts the rest and appends other sources", () => {

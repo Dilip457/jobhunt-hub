@@ -218,10 +218,12 @@ People and Culture communications, employer brand and employee engagement. It is
 default and scraped daily.
 
 - **Sources:** the vendor pipeline (LinkedIn, company career pages, Naukri, Indeed, Foundit,
-  Shine, TimesJobs, Wellfound, Glassdoor), the direct portal scrapers, **Cutshort** (new),
+  Shine, TimesJobs, Wellfound), the direct portal scrapers, **Cutshort** (new),
   Wellfound's communications and PR pages, company ATS boards and the keyless remote feeds.
   **Instahyre is not scraped:** its search sits behind a Cloudflare bot challenge and lists
   jobs only to signed-in candidates, so it gives no direct job links and is left out.
+  **Glassdoor is not scraped either:** it blocks GitHub's cloud runners, so it returned 0
+  every night; it is out of the comms profile, the portal strip and the Source filter.
 - **Titles:** an allow-list (`COMMS_TITLE`) with exclusions for the other families that say
   "communication": telecom and network engineers, automotive and communication-software
   roles, communication designers, technical writers, CRM "Comms Cloud" consulting,
@@ -243,7 +245,7 @@ moonlit night with the city lights, covers on the pitch and fireflies, and the c
 remembered. A new scrape flashes the board and hits a six into the greeting. The job cards
 are stadium-themed too: a ball seam, a gold match ring, turf stripes and a red-gold border on
 hover. A **batting order** strip above the filters lists every portal with today's job count
-(LinkedIn, Naukri, Indeed, Foundit, Shine, Glassdoor, Cutshort, Wellfound, company career
+(LinkedIn, Naukri, Indeed, Foundit, Shine, Cutshort, Wellfound, company career
 pages, SimplyHired): a chip filters the cards to that portal, and a portal with nothing in
 this scrape shows "yet to bat". The **Source** filter lists the same portals in the same
 order with their counts, so none drops out of it. It is fan-made, with colours, chants and drawn cricket graphics only. There is no
