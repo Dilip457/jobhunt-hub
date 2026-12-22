@@ -266,10 +266,13 @@ sources) and `export.priority_score` (the vendor pipeline):
   hybrid or work from home gains 4 points.
 
 Sources: the vendor registry (LinkedIn, company pages, Naukri, Indeed, Foundit, Shine,
-TimesJobs, Wellfound, Glassdoor), the direct portal scrapers, **Cutshort** (new, comms only),
+TimesJobs, Wellfound), the direct portal scrapers, **Cutshort** (new, comms only),
 Wellfound's communications and PR role pages, company ATS boards and the keyless remote
 feeds. Instahyre is not scraped: its search sits behind a Cloudflare bot challenge and lists
 jobs only to signed-in candidates, so it gives no direct job links and is left out.
+Glassdoor is not scraped for comms either: it blocks the cloud runners the nightly scrape
+uses, so it returned 0 every night (it works only from a home connection); it is out of
+`profiles/comms.json` and the portal strip.
 
 The comms dashboard has its own fan theme for the candidate, an RCB supporter (§4.5.2).
 
