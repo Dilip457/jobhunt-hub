@@ -1,0 +1,106 @@
+{
+ "generated_at": "2027-01-02T02:22:45+00:00",
+ "roles": {
+  "genai": {
+   "role": "genai",
+   "count": 1312,
+   "generated_at": "2027-01-02T02:19:47+00:00",
+   "sources": {
+    "Shine": 473,
+    "LinkedIn": 189,
+    "Naukri": 188,
+    "Foundit": 170,
+    "SimplyHired": 135,
+    "Company Career Pages": 83,
+    "Indeed": 74
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "data": {
+   "role": "data",
+   "count": 1213,
+   "generated_at": "2027-01-02T02:14:01+00:00",
+   "sources": {
+    "Shine": 345,
+    "LinkedIn": 222,
+    "Naukri": 175,
+    "Foundit": 164,
+    "SimplyHired": 163,
+    "Indeed": 84,
+    "Company Career Pages": 60
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "uiux": {
+   "role": "uiux",
+   "count": 557,
+   "generated_at": "2027-01-02T02:22:35+00:00",
+   "sources": {
+    "Naukri": 198,
+    "LinkedIn": 130,
+    "Shine": 72,
+    "Indeed": 72,
+    "SimplyHired": 41,
+    "Foundit": 37,
+    "Company Career Pages": 7
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "ba": {
+   "role": "ba",
+   "count": 1430,
+   "generated_at": "2027-01-02T02:18:32+00:00",
+   "sources": {
+    "Shine": 466,
+    "Foundit": 258,
+    "Naukri": 240,
+    "LinkedIn": 216,
+    "SimplyHired": 163,
+    "Indeed": 65,
+    "Company Career Pages": 19,
+    "Wellfound": 2,
+    "Himalayas": 1
+   },
+   "demo": false,
+   "status": "merged"
+  },
+  "sde": {
+   "role": "sde",
+   "count": 1514,
+   "generated_at": "2026-12-21T00:42:39+00:00",
+   "sources": {
+    "Foundit": 450,
+    "LinkedIn": 331,
+    "SimplyHired": 284,
+    "Company Career Pages": 210,
+    "Indeed": 129,
+    "Naukri": 96,
+    "We Work Remotely": 12,
+    "Remote OK": 2
+   },
+   "demo": false,
+   "status": "paused"
+  },
+  "comms": {
+   "role": "comms",
+   "count": 480,
+   "generated_at": "2027-01-02T02:17:05+00:00",
+   "sources": {
+    "Shine": 132,
+    "LinkedIn": 127,
+    "Naukri": 118,
+    "Indeed": 38,
+    "SimplyHired": 30,
+    "Foundit": 25,
+    "Company Career Pages": 7,
+    "Wellfound": 2,
+    "We Work Remotely": 1
+   },
+   "demo": false,
+   "status": "merged"
+  }
+ }
+}
